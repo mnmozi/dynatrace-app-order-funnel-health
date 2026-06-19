@@ -6,6 +6,8 @@ routing, DQL data fetching, and charting already wired up.
 
 Target tenant: `asn8731h.sprint.apps.dynatracelabs.com`
 
+**Deployed:** https://asn8731h.sprint.apps.dynatracelabs.com/ui/apps/my.order.funnel.health
+
 For low-level scaffold decisions and baseline facts see [`SCAFFOLD_NOTES.md`](./SCAFFOLD_NOTES.md).
 
 ---
