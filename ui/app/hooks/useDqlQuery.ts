@@ -2,6 +2,9 @@ import { useDql } from "@dynatrace-sdk/react-hooks";
 
 export interface DqlQueryResult<T> {
   records: T[];
+  // Column type descriptors from the query result; needed by Strato chart
+  // converters (e.g. convertToTimeseries). Empty until data arrives.
+  types: unknown[];
   error: Error | null;
   isLoading: boolean;
   refetch: () => void;
@@ -16,6 +19,7 @@ export function useDqlQuery<T = Record<string, unknown>>(
   const { data, error, isLoading, refetch } = useDql<T>(query);
   return {
     records: (data?.records ?? []) as T[],
+    types: (data?.types ?? []) as unknown[],
     error: (error as Error | undefined) ?? null,
     isLoading,
     refetch: () => {
