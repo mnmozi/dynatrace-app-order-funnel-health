@@ -4,6 +4,11 @@ A reusable **Dynatrace AppEngine custom-app scaffold** whose first worked exampl
 **Order Funnel Health** page. Clone this repo to spin up a new Dynatrace custom app with
 routing, DQL data fetching, and charting already wired up.
 
+The example monitors a single endpoint — `POST /api/orders` — via **business events**
+(`event.type == "order.attempt"`). Because there's only one endpoint, the funnel is built
+by slicing that event stream by **HTTP status code** (attempted → created `201` →
+failed `4xx` → failed `5xx`) rather than by path. See [`ui/app/queries/funnel.ts`](./ui/app/queries/funnel.ts).
+
 Target tenant: `asn8731h.sprint.apps.dynatracelabs.com`
 
 **Deployed:** https://asn8731h.sprint.apps.dynatracelabs.com/ui/apps/my.order.funnel.health
@@ -15,7 +20,7 @@ For low-level scaffold decisions and baseline facts see [`SCAFFOLD_NOTES.md`](./
 ## Project layout
 
 ```
-dt-apps/order-funnel-health/
+order-funnel-health/
 ├── app.config.json          # App metadata and scopes; set environmentUrl before deploy
 ├── ui/
 │   └── app/
@@ -32,8 +37,8 @@ dt-apps/order-funnel-health/
 │       ├── hooks/
 │       │   └── useDqlQuery.ts        # Thin wrapper around useDql from @dynatrace-sdk/react-hooks
 │       ├── queries/
-│       │   ├── funnel.ts             # DQL string fn: overall funnel counts
-│       │   └── stageFailures.ts      # DQL string fn: per-stage failure breakdown
+│       │   ├── funnel.ts             # DQL: order.attempt bizevents sliced by status code
+│       │   └── stageEvents.ts        # DQL: recent order.attempt events for a selected stage
 │       └── utils/
 │           └── funnel.ts             # Pure helpers for funnel data transformations (unit-tested)
 ```

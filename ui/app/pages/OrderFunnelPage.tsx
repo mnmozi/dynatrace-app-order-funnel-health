@@ -9,41 +9,48 @@ import { StageDrillDown } from "../components/StageDrillDown";
 import { funnelQuery } from "../queries/funnel";
 import {
   buildFunnel,
-  overallConversion,
-  type FunnelRouteRow,
+  conversionRate,
+  EMPTY_FUNNEL_ROW,
+  type OrderFunnelRow,
   type FunnelStage,
 } from "../utils/funnel";
 
+// The funnel DQL returns a single summarized row.
 interface FunnelRecord {
-  route: string;
-  attempts: number;
-  failures: number;
+  attempted: number | string;
+  created: number | string;
+  failed_4xx: number | string;
+  failed_5xx: number | string;
 }
 
 export const OrderFunnelPage = () => {
   const { records, error, isLoading } = useDqlQuery<FunnelRecord>(funnelQuery());
-  const stages = useMemo(() => {
-    const rows: FunnelRouteRow[] = records.map((r) => ({
-      route: String(r.route),
-      attempts: Number(r.attempts),
-      failures: Number(r.failures),
-    }));
-    return buildFunnel(rows);
+  const row = useMemo<OrderFunnelRow>(() => {
+    const r = records[0];
+    if (!r) return EMPTY_FUNNEL_ROW;
+    return {
+      attempted: Number(r.attempted),
+      created: Number(r.created),
+      failed_4xx: Number(r.failed_4xx),
+      failed_5xx: Number(r.failed_5xx),
+    };
   }, [records]);
-  const conversion = overallConversion(stages);
+  const stages = useMemo<FunnelStage[]>(() => buildFunnel(row), [row]);
+  const conversion = conversionRate(row);
   const [selected, setSelected] = useState<FunnelStage | null>(null);
 
   return (
     <Flex flexDirection="column" padding={32} gap={24} data-testid="order-funnel-page">
       <Heading>Order Funnel Health</Heading>
       <Paragraph data-testid="conversion-kpi">
-        Checkout conversion: {conversion.toFixed(1)}%
+        Order conversion (created / attempted): {conversion.toFixed(1)}% ·{" "}
+        {row.attempted.toLocaleString()} attempts
       </Paragraph>
       <QueryState
         isLoading={isLoading}
         error={error}
-        records={records}
-        emptyMessage="No api-gateway traffic in this timeframe."
+        records={row.attempted > 0 ? records : []}
+        emptyMessage="No order.attempt business events in this timeframe."
       >
         <FunnelChart stages={stages} />
         <StageTable stages={stages} onSelect={setSelected} />

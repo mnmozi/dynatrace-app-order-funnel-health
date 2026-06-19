@@ -1,62 +1,58 @@
-export const STAGE_DEFS: { route: string; label: string }[] = [
-  { route: "/api/categories", label: "Browse categories" },
-  { route: "/api/products", label: "Browse products" },
-  { route: "/cart/add", label: "Add to cart" },
-  { route: "/orders", label: "Place order" },
-  { route: "/payments", label: "Pay" },
-];
+// The app monitors a single endpoint — POST /api/orders — via business events
+// (event.type == "order.attempt"). A meaningful funnel is built by slicing that
+// one event stream by HTTP status code, not by path.
 
-export interface FunnelRouteRow {
-  route: string;
-  attempts: number;
-  failures: number;
+export type StageKind = "attempted" | "success" | "fail";
+
+// One row returned by the funnel DQL (see queries/funnel.ts).
+export interface OrderFunnelRow {
+  attempted: number;
+  created: number;
+  failed_4xx: number;
+  failed_5xx: number;
 }
 
 export interface FunnelStage {
-  key: string;
+  key: string; // "attempted" | "created" | "failed_4xx" | "failed_5xx"
   label: string;
-  order: number;
-  attempts: number;
-  failures: number;
-  successes: number;
-  successRate: number;
-  dropOffFromPrev: number | null;
+  count: number;
+  pctOfAttempted: number; // 0..100
+  kind: StageKind;
 }
 
-export function successRate(attempts: number, failures: number): number {
-  if (attempts <= 0) return 0;
-  return ((attempts - failures) / attempts) * 100;
+export const STAGE_DEFS: { key: keyof OrderFunnelRow; label: string; kind: StageKind }[] = [
+  { key: "attempted", label: "Order attempted", kind: "attempted" },
+  { key: "created", label: "Order created (201)", kind: "success" },
+  { key: "failed_4xx", label: "Order failed (4xx)", kind: "fail" },
+  { key: "failed_5xx", label: "Order failed (5xx)", kind: "fail" },
+];
+
+export const EMPTY_FUNNEL_ROW: OrderFunnelRow = {
+  attempted: 0,
+  created: 0,
+  failed_4xx: 0,
+  failed_5xx: 0,
+};
+
+export function pctOfAttempted(count: number, attempted: number): number {
+  if (attempted <= 0) return 0;
+  return (count / attempted) * 100;
 }
 
-export function buildFunnel(rows: FunnelRouteRow[]): FunnelStage[] {
-  const byRoute = new Map(rows.map((r) => [r.route, r]));
-  let prevAttempts: number | null = null;
-  return STAGE_DEFS.map((def, i) => {
-    const row = byRoute.get(def.route) ?? {
-      route: def.route,
-      attempts: 0,
-      failures: 0,
-    };
-    const successes = Math.max(0, row.attempts - row.failures);
-    const stage: FunnelStage = {
-      key: def.route,
+export function buildFunnel(row: OrderFunnelRow): FunnelStage[] {
+  return STAGE_DEFS.map((def) => {
+    const count = row[def.key];
+    return {
+      key: def.key,
       label: def.label,
-      order: i,
-      attempts: row.attempts,
-      failures: row.failures,
-      successes,
-      successRate: successRate(row.attempts, row.failures),
-      dropOffFromPrev: prevAttempts === null ? null : prevAttempts - row.attempts,
+      kind: def.kind,
+      count,
+      pctOfAttempted: pctOfAttempted(count, row.attempted),
     };
-    prevAttempts = row.attempts;
-    return stage;
   });
 }
 
-export function overallConversion(stages: FunnelStage[]): number {
-  if (stages.length === 0) return 0;
-  const first = stages[0];
-  const last = stages[stages.length - 1];
-  if (first.attempts <= 0) return 0;
-  return (last.successes / first.attempts) * 100;
+// Headline conversion: orders created (201) over orders attempted.
+export function conversionRate(row: OrderFunnelRow): number {
+  return pctOfAttempted(row.created, row.attempted);
 }

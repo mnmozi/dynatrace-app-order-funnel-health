@@ -4,13 +4,11 @@ import type { FunnelStage } from "../utils/funnel";
 
 const columns = [
   { id: "label", header: "Stage", accessor: "label" as keyof FunnelStage },
-  { id: "key", header: "Route", accessor: "key" as keyof FunnelStage },
-  { id: "attempts", header: "Attempts", accessor: "attempts" as keyof FunnelStage },
-  { id: "failures", header: "404s", accessor: "failures" as keyof FunnelStage },
+  { id: "count", header: "Count", accessor: "count" as keyof FunnelStage },
   {
-    id: "successRate",
-    header: "Success %",
-    accessor: (row: FunnelStage) => `${row.successRate.toFixed(0)}%`,
+    id: "pctOfAttempted",
+    header: "% of attempted",
+    accessor: (row: FunnelStage) => `${row.pctOfAttempted.toFixed(1)}%`,
   },
 ];
 

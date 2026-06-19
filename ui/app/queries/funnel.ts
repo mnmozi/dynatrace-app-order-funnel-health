@@ -1,11 +1,13 @@
+// Validated against the live tenant. The app monitors a single endpoint
+// (POST /api/orders) via business events; the funnel is sliced by HTTP status
+// code on event.type == "order.attempt".
 export function funnelQuery(): string {
-  return `fetch logs
-| filter k8s.container.name == "api-gateway"
-| parse content, "WORD:method ' ' LD:rawroute"
-| filter in(method, {"GET","POST"})
-| fieldsAdd route = replaceString(rawroute, " → 404", "")
-| filter in(route, {"/api/categories","/api/products","/cart/add","/orders","/payments"})
-| summarize attempts = countIf(loglevel == "INFO"), failures = countIf(loglevel == "WARN"), by:{route}
-| fieldsAdd successRate = (attempts - failures) * 100.0 / attempts
-| sort attempts desc`;
+  return `fetch bizevents
+| filter timestamp > now()-1h
+| filter event.type == "order.attempt"
+| summarize
+    attempted = count(),
+    created   = countIf(toLong(http.status_code) == 201),
+    failed_4xx= countIf(toLong(http.status_code) >= 400 and toLong(http.status_code) < 500),
+    failed_5xx= countIf(toLong(http.status_code) >= 500)`;
 }

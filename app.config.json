@@ -7,8 +7,8 @@
     "description": "A starting project with routing, fetching data, and charting",
     "id": "my.order.funnel.health",
     "scopes": [
-      { "name": "storage:logs:read", "comment": "default template" },
-      { "name": "storage:buckets:read", "comment": "default template" }
+      { "name": "storage:bizevents:read", "comment": "funnel queries order.attempt business events" },
+      { "name": "storage:buckets:read", "comment": "grail bucket access" }
     ]
   }
 }

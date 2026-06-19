@@ -1,72 +1,73 @@
 import { describe, it, expect } from "vitest";
 import {
   STAGE_DEFS,
-  successRate,
+  EMPTY_FUNNEL_ROW,
+  pctOfAttempted,
   buildFunnel,
-  overallConversion,
-  type FunnelRouteRow,
+  conversionRate,
+  type OrderFunnelRow,
 } from "./funnel";
 
-describe("successRate", () => {
+describe("pctOfAttempted", () => {
   it("returns 0 when there are no attempts", () => {
-    expect(successRate(0, 0)).toBe(0);
+    expect(pctOfAttempted(0, 0)).toBe(0);
+    expect(pctOfAttempted(5, 0)).toBe(0);
   });
-  it("returns 0 when every attempt failed", () => {
-    expect(successRate(100, 100)).toBe(0);
+  it("returns 100 when count equals attempts", () => {
+    expect(pctOfAttempted(50, 50)).toBe(100);
   });
-  it("returns 100 when nothing failed", () => {
-    expect(successRate(50, 0)).toBe(100);
-  });
-  it("computes a partial rate", () => {
-    expect(successRate(10, 4)).toBe(60);
+  it("computes a partial percentage", () => {
+    expect(pctOfAttempted(434, 548)).toBeCloseTo(79.197, 2);
   });
 });
 
 describe("buildFunnel", () => {
-  const rows: FunnelRouteRow[] = [
-    { route: "/api/categories", attempts: 8876, failures: 8876 },
-    { route: "/api/products", attempts: 6994, failures: 6994 },
-    { route: "/cart/add", attempts: 7478, failures: 7478 },
-    { route: "/orders", attempts: 7094, failures: 7094 },
-    { route: "/payments", attempts: 7094, failures: 7094 },
-  ];
+  // Live tenant fixture: 548 attempted, 434 created (201), 0 4xx, 114 5xx.
+  const row: OrderFunnelRow = {
+    attempted: 548,
+    created: 434,
+    failed_4xx: 0,
+    failed_5xx: 114,
+  };
 
   it("produces one stage per STAGE_DEFS entry, in order", () => {
-    const stages = buildFunnel(rows);
-    expect(stages.map((s) => s.key)).toEqual(STAGE_DEFS.map((d) => d.route));
-    expect(stages.map((s) => s.order)).toEqual([0, 1, 2, 3, 4]);
+    const stages = buildFunnel(row);
+    expect(stages.map((s) => s.key)).toEqual(STAGE_DEFS.map((d) => d.key));
   });
 
-  it("marks the 404-storm fault as 0% success at every stage", () => {
-    const stages = buildFunnel(rows);
-    expect(stages.every((s) => s.successRate === 0)).toBe(true);
-    expect(stages.every((s) => s.successes === 0)).toBe(true);
+  it("maps each stage's count from the row", () => {
+    const stages = buildFunnel(row);
+    expect(stages.find((s) => s.key === "attempted")!.count).toBe(548);
+    expect(stages.find((s) => s.key === "created")!.count).toBe(434);
+    expect(stages.find((s) => s.key === "failed_4xx")!.count).toBe(0);
+    expect(stages.find((s) => s.key === "failed_5xx")!.count).toBe(114);
   });
 
-  it("computes drop-off vs the previous stage (null for the first)", () => {
-    const stages = buildFunnel(rows);
-    expect(stages[0].dropOffFromPrev).toBeNull();
-    expect(stages[1].dropOffFromPrev).toBe(8876 - 6994);
+  it("carries the stage kind for colouring", () => {
+    const byKey = Object.fromEntries(buildFunnel(row).map((s) => [s.key, s.kind]));
+    expect(byKey.attempted).toBe("attempted");
+    expect(byKey.created).toBe("success");
+    expect(byKey.failed_4xx).toBe("fail");
+    expect(byKey.failed_5xx).toBe("fail");
   });
 
-  it("defaults a missing route to zero attempts/failures", () => {
-    const stages = buildFunnel([{ route: "/payments", attempts: 5, failures: 1 }]);
-    const categories = stages.find((s) => s.key === "/api/categories")!;
-    expect(categories.attempts).toBe(0);
-    expect(categories.failures).toBe(0);
-    expect(categories.successRate).toBe(0);
+  it("computes pctOfAttempted relative to the attempted count", () => {
+    const stages = buildFunnel(row);
+    expect(stages.find((s) => s.key === "attempted")!.pctOfAttempted).toBe(100);
+    expect(stages.find((s) => s.key === "failed_5xx")!.pctOfAttempted).toBeCloseTo(20.8, 1);
+  });
+
+  it("handles an all-zero row without dividing by zero", () => {
+    const stages = buildFunnel(EMPTY_FUNNEL_ROW);
+    expect(stages.every((s) => s.count === 0 && s.pctOfAttempted === 0)).toBe(true);
   });
 });
 
-describe("overallConversion", () => {
-  it("is 0 when the first stage has no attempts", () => {
-    expect(overallConversion(buildFunnel([]))).toBe(0);
+describe("conversionRate", () => {
+  it("is created over attempted", () => {
+    expect(conversionRate({ attempted: 548, created: 434, failed_4xx: 0, failed_5xx: 114 })).toBeCloseTo(79.2, 1);
   });
-  it("is last-stage successes over first-stage attempts", () => {
-    const stages = buildFunnel([
-      { route: "/api/categories", attempts: 100, failures: 0 },
-      { route: "/payments", attempts: 40, failures: 10 },
-    ]);
-    expect(overallConversion(stages)).toBe(30);
+  it("is 0 when nothing was attempted", () => {
+    expect(conversionRate(EMPTY_FUNNEL_ROW)).toBe(0);
   });
 });

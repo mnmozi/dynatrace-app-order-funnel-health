@@ -2,18 +2,16 @@ import { describe, it, expect } from "vitest";
 import { funnelQuery } from "./funnel";
 
 describe("funnelQuery", () => {
-  it("targets the api-gateway container logs", () => {
-    expect(funnelQuery()).toContain('k8s.container.name == "api-gateway"');
+  it("fetches business events, not logs", () => {
+    expect(funnelQuery()).toContain("fetch bizevents");
   });
-  it("counts attempts as INFO and failures as WARN", () => {
-    const q = funnelQuery();
-    expect(q).toContain('countIf(loglevel == "INFO")');
-    expect(q).toContain('countIf(loglevel == "WARN")');
+  it("filters to the order.attempt event type", () => {
+    expect(funnelQuery()).toContain('event.type == "order.attempt"');
   });
-  it("filters to exactly the five funnel routes", () => {
+  it("slices by status code: 201, 4xx, and 5xx", () => {
     const q = funnelQuery();
-    for (const r of ["/api/categories", "/api/products", "/cart/add", "/orders", "/payments"]) {
-      expect(q).toContain(r);
-    }
+    expect(q).toContain("countIf(toLong(http.status_code) == 201)");
+    expect(q).toContain("toLong(http.status_code) >= 400 and toLong(http.status_code) < 500");
+    expect(q).toContain("countIf(toLong(http.status_code) >= 500)");
   });
 });
