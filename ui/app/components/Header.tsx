@@ -10,8 +10,17 @@ export const Header = () => {
         <AppHeader.NavItem as={Link} to="/">
           Order Funnel
         </AppHeader.NavItem>
-        <AppHeader.NavItem as={Link} to="/starter">
-          Starter
+        <AppHeader.NavItem as={Link} to="/services">
+          Service Health
+        </AppHeader.NavItem>
+        <AppHeader.NavItem as={Link} to="/incidents">
+          Incidents
+        </AppHeader.NavItem>
+        <AppHeader.NavItem as={Link} to="/kpis">
+          Business KPIs
+        </AppHeader.NavItem>
+        <AppHeader.NavItem as={Link} to="/slos">
+          SLOs
         </AppHeader.NavItem>
       </AppHeader.NavItems>
     </AppHeader>
