@@ -3,7 +3,7 @@
   "environmentUrl": "https://asn8731h.sprint.apps.dynatracelabs.com",
   "app": {
     "name": "Order Funnel Health",
-    "version": "0.0.0",
+    "version": "0.1.0",
     "description": "A starting project with routing, fetching data, and charting",
     "id": "my.order.funnel.health",
     "scopes": [
