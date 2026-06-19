@@ -3,7 +3,7 @@
   "environmentUrl": "https://asn8731h.sprint.apps.dynatracelabs.com",
   "app": {
     "name": "SaaS Demo Companion",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "description": "Operational + business companion for the saas-demo-eks apps namespace.",
     "id": "my.order.funnel.health",
     "scopes": [
