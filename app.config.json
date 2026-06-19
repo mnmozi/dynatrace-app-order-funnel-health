@@ -1,6 +1,6 @@
 {
   "$schema": "./.dt-app/app.config.schema.json",
-  "environmentUrl": "https://asn8731h.sprint.apps.dynatracelabs.com/",
+  "environmentUrl": "https://asn8731h.sprint.apps.dynatracelabs.com",
   "app": {
     "name": "Order Funnel Health",
     "version": "0.0.0",
