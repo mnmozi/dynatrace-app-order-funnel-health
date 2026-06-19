@@ -1,13 +1,20 @@
-# Order Funnel Health — Dynatrace AppEngine Scaffold
+# SaaS Demo Companion — Dynatrace AppEngine App
 
-A reusable **Dynatrace AppEngine custom-app scaffold** whose first worked example is an
-**Order Funnel Health** page. Clone this repo to spin up a new Dynatrace custom app with
-routing, DQL data fetching, and charting already wired up.
+A multi-view **Dynatrace AppEngine custom app** for the `saas-demo-eks` `apps`
+namespace, built on a reusable scaffold (routing, DQL fetching, charting, vitest).
+Five views, each = a page + named DQL in `queries/` + a unit-tested transform in
+`utils/`, rendered through the shared `<QueryState>` boundary:
 
-The example monitors a single endpoint — `POST /api/orders` — via **business events**
-(`event.type == "order.attempt"`). Because there's only one endpoint, the funnel is built
-by slicing that event stream by **HTTP status code** (attempted → created `201` →
-failed `4xx` → failed `5xx`) rather than by path. See [`ui/app/queries/funnel.ts`](./ui/app/queries/funnel.ts).
+| Route | View | Source |
+|---|---|---|
+| `/` | **Order Funnel** | `order.attempt` bizevents sliced by status code (201 / 4xx / 5xx) |
+| `/services` | **Service Health** | OneAgent service metrics (req/min, failure %, p95) |
+| `/incidents` | **Incidents** | active Davis problems + ERROR-log feed |
+| `/kpis` | **Business KPIs** | order trend (makeTimeseries) + event mix |
+| `/slos` | **SLOs** | order success rate (99%) + latency p95 (500ms) SLIs |
+
+The scaffold underneath is still the point: adding a 6th view is a page + a query +
+a `<QueryState>`. See the recipes below and [`ui/app/queries/funnel.ts`](./ui/app/queries/funnel.ts).
 
 Target tenant: `asn8731h.sprint.apps.dynatracelabs.com`
 
@@ -26,21 +33,24 @@ order-funnel-health/
 │   └── app/
 │       ├── App.tsx          # React Router root — add <Route> entries here
 │       ├── pages/
-│       │   ├── OrderFunnelPage.tsx   # Reference page: DQL → chart + table + drill-down
+│       │   ├── OrderFunnelPage.tsx   # Funnel view (home)
+│       │   ├── ServiceHealthPage.tsx # Service Health view
+│       │   ├── IncidentsPage.tsx     # Incidents view (problems + error feed)
+│       │   ├── KpisPage.tsx          # Business KPIs view (trend chart + mix)
+│       │   ├── SlosPage.tsx          # SLOs view
 │       │   └── StarterPage.tsx       # Blank template — clone this for new pages
 │       ├── components/
 │       │   ├── Header.tsx            # AppHeader nav — add NavItems here
-│       │   ├── QueryState.tsx        # Loading/error wrapper for any DQL result
-│       │   ├── FunnelChart.tsx       # Bar chart of funnel stage counts
-│       │   ├── StageTable.tsx        # Summary table of stage metrics
-│       │   └── StageDrillDown.tsx    # Drill-down detail panel for a selected stage
+│       │   ├── QueryState.tsx        # Loading/empty/error wrapper for any DQL result
+│       │   ├── FunnelChart.tsx       # Funnel bar chart
+│       │   ├── StageTable.tsx        # Funnel stage table
+│       │   ├── StageDrillDown.tsx    # Funnel stage drill-down
+│       │   └── ServiceTable.tsx      # Service Health table
 │       ├── hooks/
-│       │   └── useDqlQuery.ts        # Thin wrapper around useDql from @dynatrace-sdk/react-hooks
-│       ├── queries/
-│       │   ├── funnel.ts             # DQL: order.attempt bizevents sliced by status code
-│       │   └── stageEvents.ts        # DQL: recent order.attempt events for a selected stage
-│       └── utils/
-│           └── funnel.ts             # Pure helpers for funnel data transformations (unit-tested)
+│       │   └── useDqlQuery.ts        # Wrapper around useDql; exposes records + types
+│       ├── queries/                  # one DQL module per view (funnel, services,
+│       │                             #   incidents, kpis, slos, stageEvents)
+│       └── utils/                    # one pure (unit-tested) transform per view
 ```
 
 ---
