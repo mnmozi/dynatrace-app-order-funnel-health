@@ -2,16 +2,12 @@
   "$schema": "./.dt-app/app.config.schema.json",
   "environmentUrl": "https://asn8731h.sprint.apps.dynatracelabs.com",
   "app": {
-    "name": "SaaS Demo Companion",
-    "version": "0.5.1",
-    "description": "Operational + business companion for the saas-demo-eks apps namespace.",
+    "name": "Order X-Ray",
+    "version": "0.6.0",
+    "description": "Per-order inspection mined from api-gateway logs for saas-demo-eks.",
     "id": "my.order.funnel.health",
     "scopes": [
-      { "name": "storage:bizevents:read", "comment": "funnel + KPI business events" },
-      { "name": "storage:logs:read", "comment": "incidents error-log feed" },
-      { "name": "storage:metrics:read", "comment": "service health metrics" },
-      { "name": "storage:events:read", "comment": "Davis problems / events" },
-      { "name": "storage:entities:read", "comment": "dt.entity.service for service health + name resolution" },
+      { "name": "storage:logs:read", "comment": "all four tabs mine api-gateway / service logs" },
       { "name": "storage:buckets:read", "comment": "grail bucket access" }
     ]
   }

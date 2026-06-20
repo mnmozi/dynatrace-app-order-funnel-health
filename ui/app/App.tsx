@@ -2,11 +2,10 @@ import { Page } from "@dynatrace/strato-components-preview/layouts";
 import React from "react";
 import { Route, Routes } from "react-router-dom";
 import { Header } from "./components/Header";
-import { OrderFunnelPage } from "./pages/OrderFunnelPage";
-import { ServiceHealthPage } from "./pages/ServiceHealthPage";
-import { IncidentsPage } from "./pages/IncidentsPage";
-import { KpisPage } from "./pages/KpisPage";
-import { SlosPage } from "./pages/SlosPage";
+import { OrderInspectorPage } from "./pages/OrderInspectorPage";
+import { PaymentOutcomesPage } from "./pages/PaymentOutcomesPage";
+import { SlowOrdersPage } from "./pages/SlowOrdersPage";
+import { FailureTriagePage } from "./pages/FailureTriagePage";
 import { StarterPage } from "./pages/StarterPage";
 
 export const App = () => {
@@ -17,11 +16,10 @@ export const App = () => {
       </Page.Header>
       <Page.Main>
         <Routes>
-          <Route path="/" element={<OrderFunnelPage />} />
-          <Route path="/services" element={<ServiceHealthPage />} />
-          <Route path="/incidents" element={<IncidentsPage />} />
-          <Route path="/kpis" element={<KpisPage />} />
-          <Route path="/slos" element={<SlosPage />} />
+          <Route path="/" element={<OrderInspectorPage />} />
+          <Route path="/payments" element={<PaymentOutcomesPage />} />
+          <Route path="/slow" element={<SlowOrdersPage />} />
+          <Route path="/failures" element={<FailureTriagePage />} />
           <Route path="/starter" element={<StarterPage />} />
         </Routes>
       </Page.Main>
