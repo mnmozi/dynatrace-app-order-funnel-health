@@ -3,11 +3,12 @@ import { Flex } from "@dynatrace/strato-components/layouts";
 import { Paragraph } from "@dynatrace/strato-components/typography";
 import { TextInput } from "@dynatrace/strato-components-preview/forms";
 import { OrderTable } from "./OrderTable";
+import { OrderHeatmap } from "./OrderHeatmap";
 import { OrderDetail } from "./OrderDetail";
 import { matchesOrderFilter, type OrderRecord } from "../utils/orders";
 
-// Table on the left, live detail panel on the right. Selection + text filter
-// are internal, so every tab gets the same interactive explorer for free.
+// Heatmap + filterable table on the left, live detail panel on the right.
+// Selection + text filter are internal, so every tab gets the same explorer.
 export const OrderExplorer = ({ orders }: { orders: OrderRecord[] }) => {
   const [selected, setSelected] = useState<OrderRecord | null>(null);
   const [query, setQuery] = useState("");
@@ -28,6 +29,7 @@ export const OrderExplorer = ({ orders }: { orders: OrderRecord[] }) => {
     <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <Flex flexDirection="column" gap={8}>
+          <OrderHeatmap orders={filtered} onSelect={setSelected} />
           <TextInput
             placeholder="Filter by order id, status, payment, route…"
             value={query}
@@ -41,7 +43,7 @@ export const OrderExplorer = ({ orders }: { orders: OrderRecord[] }) => {
           <OrderDetail key={selected.traceId} order={selected} />
         ) : (
           <div style={{ border: "1px dashed #3a4254", borderRadius: 8, padding: 16 }}>
-            <Paragraph>Select an order to inspect its lifecycle.</Paragraph>
+            <Paragraph>Select an order (cell or row) to inspect its lifecycle.</Paragraph>
           </div>
         )}
       </div>
