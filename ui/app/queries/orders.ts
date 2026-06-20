@@ -4,16 +4,17 @@
 export const ORDER_WINDOW_MINUTES = 60;
 export const ERROR_WINDOW_MINUTES = 60;
 
-// One row per order: orderId, HTTP status, duration_ms, paymentStatus, path.
-// These fields live across several log lines of the same trace, so we parse the
-// JSON and take the non-null value of each per trace_id.
+// One row per order: orderId, HTTP status, duration_ms, paymentStatus, path,
+// and request_id (the key that links to order-service logs). These fields live
+// across several log lines of the same trace, so we take the non-null value of
+// each per trace_id.
 export function ordersQuery(): string {
   return `fetch logs, from:now()-${ORDER_WINDOW_MINUTES}m
 | filter k8s.container.name == "api-gateway" and startsWith(content, "{")
 | parse content, "JSON:o"
-| fieldsAdd tid = o[trace_id], st = o[status], dur = o[duration_ms], oid = o[orderId], pay = o[paymentStatus], pth = o[path]
+| fieldsAdd tid = o[trace_id], rid = o[request_id], st = o[status], dur = o[duration_ms], oid = o[orderId], pay = o[paymentStatus], pth = o[path]
 | filter isNotNull(tid)
-| summarize orderId = max(toLong(oid)), status = max(toLong(st)), durationMs = max(toLong(dur)), payment = max(pay), path = max(pth), start = min(timestamp), by:{tid}
+| summarize orderId = max(toLong(oid)), status = max(toLong(st)), durationMs = max(toLong(dur)), payment = max(pay), path = max(pth), requestId = max(rid), start = min(timestamp), by:{tid}
 | sort start desc
 | limit 200`;
 }
@@ -28,6 +29,20 @@ export function orderLogsQuery(traceId: string): string {
 | fields timestamp, event, msg, status
 | sort timestamp asc
 | limit 50`;
+}
+
+// Order-service detail for one request_id — joins the gateway order to the
+// service that saw the body. For 422s this carries the attempted SKU.
+export function orderItemsQuery(requestId: string): string {
+  const safe = requestId.replace(/[^a-zA-Z0-9-]/g, "");
+  return `fetch logs, from:now()-3h
+| filter k8s.container.name == "order-service" and contains(content, "${safe}")
+| parse content, "JSON:o"
+| fieldsAdd rid = o[request_id], sku = o[body][sku], orderId = o[msg][order_id], event = o[event]
+| filter rid == "${safe}"
+| fields timestamp, event, sku, orderId
+| sort timestamp asc
+| limit 10`;
 }
 
 // Root-cause reasons mined from ERROR logs across the app services.

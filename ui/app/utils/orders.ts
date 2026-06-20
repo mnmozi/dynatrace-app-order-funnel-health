@@ -10,6 +10,7 @@ export interface RawOrderRow {
   durationMs: number | string | null;
   payment: string | null;
   path: string | null;
+  requestId?: string | null;
   start: string;
 }
 
@@ -20,6 +21,7 @@ export interface OrderRecord {
   durationMs: number | null;
   payment: string | null; // "approved" | "declined" | null
   path: string | null;
+  requestId: string | null; // links to order-service logs
   start: string;
   outcome: Outcome;
 }
@@ -47,6 +49,7 @@ export function parseOrders(rows: RawOrderRow[]): OrderRecord[] {
       durationMs: toNum(r.durationMs),
       payment: r.payment ?? null,
       path: r.path ?? null,
+      requestId: r.requestId ?? null,
       start: String(r.start),
       outcome: outcomeFromStatus(status),
     };

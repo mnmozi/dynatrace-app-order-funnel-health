@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
 import { sendIntent } from "@dynatrace-sdk/navigation";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph, Text } from "@dynatrace/strato-components/typography";
 import { useDqlQuery } from "../hooks/useDqlQuery";
 import { QueryState } from "./QueryState";
+import { OrderItems } from "./OrderItems";
 import { orderLogsQuery } from "../queries/orders";
 import type { OrderRecord } from "../utils/orders";
 
@@ -31,7 +32,6 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
 );
 
 const linkButtonStyle: React.CSSProperties = {
-  alignSelf: "flex-start",
   cursor: "pointer",
   background: "#1a2233",
   color: "#9bb4ff",
@@ -44,9 +44,9 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
   const { records, error, isLoading } = useDqlQuery<LifecycleRow>(
     orderLogsQuery(order.traceId),
   );
+  const [showItems, setShowItems] = useState(false);
 
-  // Deep-link: open all logs for this trace in Notebook / Logs (whichever the
-  // user picks) via the dt.query intent.
+  // Deep-link: open all logs for this trace in Notebook / Logs via dt.query.
   const openInNotebook = () => {
     sendIntent({
       "dt.query": `fetch logs | filter trace_id == "${order.traceId}" | sort timestamp asc`,
@@ -85,9 +85,21 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
           </Row>
         </Flex>
 
-        <button type="button" onClick={openInNotebook} style={linkButtonStyle}>
-          Open this trace&apos;s logs in Notebook ↗
-        </button>
+        <Flex flexDirection="row" gap={8}>
+          <button type="button" onClick={() => setShowItems((s) => !s)} style={linkButtonStyle}>
+            {showItems ? "Hide items" : "Show items"}
+          </button>
+          <button type="button" onClick={openInNotebook} style={linkButtonStyle}>
+            Open logs in Notebook ↗
+          </button>
+        </Flex>
+
+        {showItems &&
+          (order.requestId ? (
+            <OrderItems requestId={order.requestId} />
+          ) : (
+            <Paragraph>No request id captured for this order.</Paragraph>
+          ))}
 
         <Heading level={6}>Lifecycle</Heading>
         <QueryState
