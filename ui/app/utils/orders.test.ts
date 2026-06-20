@@ -6,6 +6,7 @@ import {
   isFailure,
   paymentSummary,
   bySlowest,
+  matchesOrderFilter,
   type RawOrderRow,
 } from "./orders";
 
@@ -30,7 +31,6 @@ describe("outcomeFromStatus", () => {
 });
 
 describe("parseOrders", () => {
-  // Live-shaped rows: one success, one fast 500 fail.
   const rows: RawOrderRow[] = [
     {
       tid: "abc",
@@ -102,5 +102,23 @@ describe("bySlowest", () => {
     const sorted = bySlowest(orders);
     expect(sorted.map((o) => o.traceId)).toEqual(["b", "a", "c"]);
     expect(orders[0].traceId).toBe("a"); // original order untouched
+  });
+});
+
+describe("matchesOrderFilter", () => {
+  const [order] = parseOrders([
+    { tid: "abc", orderId: 5389, status: 500, durationMs: 9, payment: "declined", path: "/api/orders", start: "t" },
+  ]);
+
+  it("matches on order id, status, payment, route, and outcome", () => {
+    expect(matchesOrderFilter(order, "5389")).toBe(true);
+    expect(matchesOrderFilter(order, "500")).toBe(true);
+    expect(matchesOrderFilter(order, "declined")).toBe(true);
+    expect(matchesOrderFilter(order, "/api/orders")).toBe(true);
+    expect(matchesOrderFilter(order, "server_error")).toBe(true);
+  });
+  it("does not match unrelated text", () => {
+    expect(matchesOrderFilter(order, "approved")).toBe(false);
+    expect(matchesOrderFilter(order, "zzz")).toBe(false);
   });
 });

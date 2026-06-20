@@ -1,13 +1,12 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
 import { DataTable } from "@dynatrace/strato-components-preview/tables";
 import { useDqlQuery } from "../hooks/useDqlQuery";
 import { QueryState } from "../components/QueryState";
-import { OrderTable } from "../components/OrderTable";
-import { OrderDrillDown } from "../components/OrderDrillDown";
+import { OrderExplorer } from "../components/OrderExplorer";
 import { ordersQuery, errorReasonsQuery, ERROR_WINDOW_MINUTES } from "../queries/orders";
-import { parseOrders, isFailure, type RawOrderRow, type OrderRecord } from "../utils/orders";
+import { parseOrders, isFailure, type RawOrderRow } from "../utils/orders";
 
 interface ReasonRow {
   "k8s.container.name": string;
@@ -44,7 +43,6 @@ export const FailureTriagePage = () => {
       })),
     [reasonsQ.records],
   );
-  const [selected, setSelected] = useState<OrderRecord | null>(null);
 
   return (
     <Flex flexDirection="column" padding={32} gap={24} data-testid="failure-triage-page">
@@ -78,10 +76,7 @@ export const FailureTriagePage = () => {
           emptyMessage="No orders in this window."
         >
           {failed.length ? (
-            <>
-              <OrderTable orders={failed} onSelect={setSelected} />
-              {selected && <OrderDrillDown order={selected} />}
-            </>
+            <OrderExplorer orders={failed} />
           ) : (
             <Paragraph>No failed orders in this window. 🎉</Paragraph>
           )}

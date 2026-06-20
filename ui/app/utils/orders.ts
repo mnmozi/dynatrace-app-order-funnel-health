@@ -84,3 +84,17 @@ export function paymentSummary(orders: OrderRecord[]): PaymentSummary {
 export function bySlowest(orders: OrderRecord[]): OrderRecord[] {
   return [...orders].sort((a, b) => (b.durationMs ?? -1) - (a.durationMs ?? -1));
 }
+
+// Free-text filter across an order's visible fields (needle pre-lowercased).
+export function matchesOrderFilter(o: OrderRecord, needle: string): boolean {
+  const hay = [
+    o.orderId === null ? "" : String(o.orderId),
+    o.status === null ? "" : String(o.status),
+    o.payment ?? "",
+    o.path ?? "",
+    o.outcome,
+  ]
+    .join(" ")
+    .toLowerCase();
+  return hay.includes(needle);
+}

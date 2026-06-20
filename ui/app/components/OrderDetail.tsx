@@ -1,0 +1,92 @@
+import React from "react";
+import { Flex } from "@dynatrace/strato-components/layouts";
+import { Heading, Paragraph, Text } from "@dynatrace/strato-components/typography";
+import { useDqlQuery } from "../hooks/useDqlQuery";
+import { QueryState } from "./QueryState";
+import { orderLogsQuery } from "../queries/orders";
+import type { OrderRecord } from "../utils/orders";
+
+interface LifecycleRow {
+  timestamp: string;
+  event: string | null;
+  msg: string | null;
+  status: number | string | null;
+}
+
+const statusColor = (o: OrderRecord): string => {
+  if (o.outcome === "created") return "#2d7d46";
+  if (o.outcome === "server_error") return "#c4314b";
+  if (o.outcome === "client_error") return "#b65c00";
+  return "#5a6b87";
+};
+const paymentColor = (p: string | null): string =>
+  p === "approved" ? "#2d7d46" : p === "declined" ? "#c4314b" : "#5a6b87";
+
+const Row = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <Flex justifyContent="space-between" gap={16}>
+    <Text>{label}</Text>
+    {children}
+  </Flex>
+);
+
+export const OrderDetail = ({ order }: { order: OrderRecord }) => {
+  const { records, error, isLoading } = useDqlQuery<LifecycleRow>(
+    orderLogsQuery(order.traceId),
+  );
+  return (
+    <div
+      data-testid="order-detail"
+      style={{ border: "1px solid #3a4254", borderRadius: 8, padding: 16 }}
+    >
+      <Flex flexDirection="column" gap={12}>
+        <Heading level={4}>Order {order.orderId ?? "(no id)"}</Heading>
+        <Flex flexDirection="column" gap={4}>
+          <Row label="Status">
+            <Text style={{ color: statusColor(order) }}>
+              {order.status ?? "—"} ({order.outcome})
+            </Text>
+          </Row>
+          <Row label="Payment">
+            <Text style={{ color: paymentColor(order.payment) }}>
+              {order.payment ?? "—"}
+            </Text>
+          </Row>
+          <Row label="Duration">
+            <Text>{order.durationMs === null ? "—" : `${order.durationMs} ms`}</Text>
+          </Row>
+          <Row label="Route">
+            <Text>{order.path ?? "—"}</Text>
+          </Row>
+          <Row label="Time">
+            <Text>{order.start.length >= 19 ? order.start.slice(11, 19) : order.start}</Text>
+          </Row>
+          <Row label="Trace">
+            <Text>{order.traceId.slice(0, 16)}…</Text>
+          </Row>
+        </Flex>
+
+        <Heading level={6}>Lifecycle</Heading>
+        <QueryState
+          isLoading={isLoading}
+          error={error}
+          records={records}
+          emptyMessage="No lifecycle log lines for this trace."
+        >
+          <Flex flexDirection="column" gap={2}>
+            {records.map((r, i) => {
+              const t = String(r.timestamp);
+              const time = t.length >= 23 ? t.slice(11, 23) : t;
+              const label = String(r.msg ?? r.event ?? "");
+              return (
+                <Paragraph key={i}>
+                  {time} — {label}
+                  {r.status ? ` [${r.status}]` : ""}
+                </Paragraph>
+              );
+            })}
+          </Flex>
+        </QueryState>
+      </Flex>
+    </div>
+  );
+};
