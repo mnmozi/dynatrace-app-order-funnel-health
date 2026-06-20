@@ -1,20 +1,21 @@
-# SaaS Demo Companion — Dynatrace AppEngine App
+# Order X-Ray — Dynatrace AppEngine App
 
-A multi-view **Dynatrace AppEngine custom app** for the `saas-demo-eks` `apps`
-namespace, built on a reusable scaffold (routing, DQL fetching, charting, vitest).
-Five views, each = a page + named DQL in `queries/` + a unit-tested transform in
-`utils/`, rendered through the shared `<QueryState>` boundary:
+A **Dynatrace AppEngine custom app** that does what a dashboard can't: it reconstructs
+**per-order records from the structured api-gateway JSON logs** (`orderId`, HTTP status,
+`paymentStatus`, `duration_ms` — fields that aren't in bizevents) and lets you drill from
+one order into its full lifecycle log trace. Four interactive, log-mining tabs:
 
-| Route | View | Source |
+| Route | Tab | What it surfaces |
 |---|---|---|
-| `/` | **Order Funnel** | `order.attempt` bizevents sliced by status code (201 / 4xx / 5xx) |
-| `/services` | **Service Health** | OneAgent service metrics (req/min, failure %, p95) |
-| `/incidents` | **Incidents** | active Davis problems + ERROR-log feed |
-| `/kpis` | **Business KPIs** | order trend (makeTimeseries) + event mix |
-| `/slos` | **SLOs** | order success rate (99%) + latency p95 (500ms) SLIs |
+| `/` | **Order Inspector** | per-order tape (id, status, payment, latency); click → full lifecycle trace |
+| `/payments` | **Payment Outcomes** | approved vs declined + decline rate (from `paymentStatus`) |
+| `/slow` | **Slow Orders** | latency outliers by per-order `duration_ms`, each inspectable |
+| `/failures` | **Failure Triage** | failed orders + root-cause reasons mined from ERROR logs |
 
-The scaffold underneath is still the point: adding a 6th view is a page + a query +
-a `<QueryState>`. See the recipes below and [`ui/app/queries/funnel.ts`](./ui/app/queries/funnel.ts).
+All four share one core: [`ui/app/queries/orders.ts`](./ui/app/queries/orders.ts) (the
+per-order parse) + [`ui/app/utils/orders.ts`](./ui/app/utils/orders.ts) (unit-tested
+transforms), rendered through the shared `<QueryState>` boundary. Adding a tab is a page +
+a query + a `<QueryState>`.
 
 Target tenant: `asn8731h.sprint.apps.dynatracelabs.com`
 
@@ -33,23 +34,20 @@ order-funnel-health/
 │   └── app/
 │       ├── App.tsx          # React Router root — add <Route> entries here
 │       ├── pages/
-│       │   ├── OrderFunnelPage.tsx   # Funnel view (home)
-│       │   ├── ServiceHealthPage.tsx # Service Health view
-│       │   ├── IncidentsPage.tsx     # Incidents view (problems + error feed)
-│       │   ├── KpisPage.tsx          # Business KPIs view (trend chart + mix)
-│       │   ├── SlosPage.tsx          # SLOs view
-│       │   └── StarterPage.tsx       # Blank template — clone this for new pages
+│       │   ├── OrderInspectorPage.tsx  # Order Inspector (home)
+│       │   ├── PaymentOutcomesPage.tsx # Payment Outcomes
+│       │   ├── SlowOrdersPage.tsx      # Slow Orders
+│       │   ├── FailureTriagePage.tsx   # Failure Triage
+│       │   └── StarterPage.tsx         # Blank template — clone this for new tabs
 │       ├── components/
 │       │   ├── Header.tsx            # AppHeader nav — add NavItems here
 │       │   ├── QueryState.tsx        # Loading/empty/error wrapper for any DQL result
-│       │   ├── FunnelChart.tsx       # Funnel bar chart
-│       │   ├── StageTable.tsx        # Funnel stage table
-│       │   ├── StageDrillDown.tsx    # Funnel stage drill-down
-│       │   └── ServiceTable.tsx      # Service Health table
+│       │   ├── OrderTable.tsx        # Per-order table (row-click → drill-down)
+│       │   └── OrderDrillDown.tsx    # Lifecycle log trace for a selected order
 │       ├── hooks/
 │       │   └── useDqlQuery.ts        # Wrapper around useDql; exposes records + types
-│       ├── queries/                  # one DQL module per view (funnel, services,
-│       │                             #   incidents, kpis, slos, stageEvents)
+│       ├── queries/
+│       │   └── orders.ts             # per-order parse, order lifecycle, error reasons
 │       └── utils/                    # one pure (unit-tested) transform per view
 ```
 
@@ -104,10 +102,10 @@ e.g. `https://asn8731h.sprint.apps.dynatracelabs.com`.
 1. **Write the DQL query** — add a new file to `ui/app/queries/`, e.g. `ui/app/queries/inventory.ts`:
 
    ```ts
-   export const inventoryQuery = () => `
-     fetch bizevents
-     | filter event.type == "inventory.update"
-     | summarize count = count(), by: { sku }
+   export const errorsBySvcQuery = () => `
+     fetch logs
+     | filter loglevel == "ERROR"
+     | summarize count = count(), by: { k8s.container.name }
      | sort count desc
    `;
    ```
@@ -135,22 +133,21 @@ e.g. `https://asn8731h.sprint.apps.dynatracelabs.com`.
    );
    ```
 
-See `ui/app/pages/OrderFunnelPage.tsx` for a complete worked example of this pattern.
+See `ui/app/pages/OrderInspectorPage.tsx` for a complete worked example of this pattern.
 
 ---
 
 ## Testing
 
 Tests live alongside the code they test. The unit-tested seam is the pure helper functions
-in `ui/app/utils/` (e.g. `funnel.ts`) and the `QueryState` component.
+in `ui/app/utils/` (e.g. `orders.ts`) and the `QueryState` component.
 
 ```bash
 npm test          # run all tests once
 npm run test:watch  # watch mode during development
 ```
 
-Test files: `ui/app/utils/funnel.test.ts`, `ui/app/queries/funnel.test.ts`,
-`ui/app/queries/stageFailures.test.ts`, `ui/app/components/QueryState.test.tsx`.
+Test files: `ui/app/utils/orders.test.ts`, `ui/app/components/QueryState.test.tsx`.
 
 ---
 
@@ -160,7 +157,7 @@ Test files: `ui/app/utils/funnel.test.ts`, `ui/app/queries/funnel.test.ts`,
   `@dynatrace/strato-components-preview/filters` and thread the selected timeframe into
   the DQL query strings in `ui/app/queries/`.
 - **Jump-to-traces links** — use `@dynatrace-sdk/navigation` to build deep links from a
-  selected funnel stage to the Distributed Traces app filtered to that stage.
+  selected order's `trace_id` to the Distributed Traces app (once span ingestion is on).
 - **Second worked page** — use `StarterPage.tsx` as a base for an Inventory or SLO
   overview page, following the "add a new page" recipe above.
 - **Document persistence** — use `@dynatrace-sdk/client-document` to save user-configured
