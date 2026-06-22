@@ -1,43 +1,37 @@
 import React from "react";
 import { orderKpis, type OrderRecord } from "../utils/orders";
 
+// Demo: styled entirely with Tailwind utility classes (arbitrary colors keep the
+// app's dark palette). Strato components elsewhere are untouched.
 const Card = ({
   label,
   value,
-  accent,
+  accentClass,
 }: {
   label: string;
   value: string;
-  accent?: string;
+  accentClass?: string;
 }) => (
-  <div
-    style={{
-      flex: 1,
-      minWidth: 120,
-      border: "1px solid #3a4254",
-      borderRadius: 8,
-      padding: "10px 14px",
-    }}
-  >
-    <div style={{ fontSize: 12, color: "#8a96ab" }}>{label}</div>
-    <div style={{ fontSize: 22, fontWeight: 600, color: accent ?? "inherit" }}>{value}</div>
+  <div className="flex-1 min-w-[120px] rounded-lg border border-[#3a4254] px-3.5 py-2.5">
+    <div className="text-xs text-[#8a96ab]">{label}</div>
+    <div className={`text-[22px] font-semibold ${accentClass ?? ""}`}>{value}</div>
   </div>
 );
 
 export const OrderKpis = ({ orders }: { orders: OrderRecord[] }) => {
   const k = orderKpis(orders);
   return (
-    <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }} data-testid="order-kpis">
+    <div className="flex flex-wrap gap-3" data-testid="order-kpis">
       <Card label="Orders" value={String(k.total)} />
       <Card
         label="Success rate"
         value={`${k.successRate.toFixed(1)}%`}
-        accent={k.successRate >= 95 ? "#2d7d46" : "#c4314b"}
+        accentClass={k.successRate >= 95 ? "text-[#2d7d46]" : "text-[#c4314b]"}
       />
       <Card
         label="Decline rate"
         value={`${k.declineRate.toFixed(1)}%`}
-        accent={k.declineRate > 10 ? "#c4314b" : undefined}
+        accentClass={k.declineRate > 10 ? "text-[#c4314b]" : undefined}
       />
       <Card label="p95 latency" value={`${k.p95DurationMs} ms`} />
     </div>

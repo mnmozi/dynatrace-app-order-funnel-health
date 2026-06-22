@@ -32,14 +32,8 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
   </Flex>
 );
 
-const linkButtonStyle: React.CSSProperties = {
-  cursor: "pointer",
-  background: "#1a2233",
-  color: "#9bb4ff",
-  border: "1px solid #3a4254",
-  borderRadius: 6,
-  padding: "6px 10px",
-};
+const linkBtn =
+  "cursor-pointer rounded-md border border-[#3a4254] bg-[#1a2233] px-2.5 py-1.5 text-[#9bb4ff]";
 
 export const OrderDetail = ({ order }: { order: OrderRecord }) => {
   const { records, error, isLoading } = useDqlQuery<LifecycleRow>(
@@ -80,7 +74,7 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
   return (
     <div
       data-testid="order-detail"
-      style={{ border: "1px solid #3a4254", borderRadius: 8, padding: 16 }}
+      className="rounded-lg border border-[#3a4254] p-4"
     >
       <Flex flexDirection="column" gap={12}>
         <Heading level={4}>Order {order.orderId ?? "(no id)"}</Heading>
@@ -107,13 +101,13 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
         </Flex>
 
         <Flex flexDirection="row" gap={8}>
-          <button type="button" onClick={() => setShowItems((s) => !s)} style={linkButtonStyle}>
+          <button type="button" onClick={() => setShowItems((s) => !s)} className={linkBtn}>
             {showItems ? "Hide items" : "Show items"}
           </button>
-          <button type="button" onClick={() => setExpanded(true)} style={linkButtonStyle}>
+          <button type="button" onClick={() => setExpanded(true)} className={linkBtn}>
             Expand ⤢
           </button>
-          <button type="button" onClick={openInNotebook} style={linkButtonStyle}>
+          <button type="button" onClick={openInNotebook} className={linkBtn}>
             Open logs ↗
           </button>
         </Flex>
