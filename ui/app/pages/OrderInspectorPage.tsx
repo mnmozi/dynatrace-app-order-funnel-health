@@ -26,7 +26,7 @@ export const OrderInspectorPage = () => {
   const { tf } = useTimeframe();
   const [live, setLive] = useState(false);
   const { records, error, isLoading } = useDqlQuery<RawOrderRow>(
-    ordersQuery(),
+    ordersQuery(tf.from),
     live ? LIVE_MS : 0,
   );
   const orders = useMemo(() => parseOrders(records), [records]);

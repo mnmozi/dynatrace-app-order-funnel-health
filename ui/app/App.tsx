@@ -1,6 +1,5 @@
 import { Page } from "@dynatrace/strato-components-preview/layouts";
 import { ToastContainer } from "@dynatrace/strato-components-preview/notifications";
-import { DqlQueryParamsProvider } from "@dynatrace-sdk/react-hooks";
 import React, { useState } from "react";
 import { Route, Routes } from "react-router-dom";
 import { Header } from "./components/Header";
@@ -31,18 +30,13 @@ export const App = () => {
           <div style={{ padding: "12px 32px 0" }}>
             <TimeframeSelect />
           </div>
-          <DqlQueryParamsProvider
-            defaultTimeframeStart={tf.start}
-            defaultTimeframeEnd={tf.end}
-          >
-            <Routes>
-              <Route path="/" element={<OrderInspectorPage />} />
-              <Route path="/payments" element={<PaymentOutcomesPage />} />
-              <Route path="/slow" element={<SlowOrdersPage />} />
-              <Route path="/failures" element={<FailureTriagePage />} />
-              <Route path="/starter" element={<StarterPage />} />
-            </Routes>
-          </DqlQueryParamsProvider>
+          <Routes>
+            <Route path="/" element={<OrderInspectorPage />} />
+            <Route path="/payments" element={<PaymentOutcomesPage />} />
+            <Route path="/slow" element={<SlowOrdersPage />} />
+            <Route path="/failures" element={<FailureTriagePage />} />
+            <Route path="/starter" element={<StarterPage />} />
+          </Routes>
         </Page.Main>
       </Page>
       <ToastContainer />

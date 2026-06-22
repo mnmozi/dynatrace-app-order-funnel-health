@@ -29,8 +29,8 @@ const reasonColumns = [
 
 export const FailureTriagePage = () => {
   const { tf } = useTimeframe();
-  const ordersQ = useDqlQuery<RawOrderRow>(ordersQuery());
-  const reasonsQ = useDqlQuery<ReasonRow>(errorReasonsQuery());
+  const ordersQ = useDqlQuery<RawOrderRow>(ordersQuery(tf.from));
+  const reasonsQ = useDqlQuery<ReasonRow>(errorReasonsQuery(tf.from));
 
   const failed = useMemo(
     () => parseOrders(ordersQ.records).filter(isFailure),

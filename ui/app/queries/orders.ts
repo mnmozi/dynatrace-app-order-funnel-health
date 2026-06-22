@@ -1,14 +1,14 @@
 // Core data for all four tabs: per-order records reconstructed from the
 // structured api-gateway JSON logs (one row per request trace). Validated live.
-// The list/error queries carry no `from:` clause — they inherit the app-wide
-// timeframe from <DqlQueryParamsProvider> (driven by the Timeframe selector).
+// The list/error queries take a `from` DQL expression (e.g. "now()-1h") from the
+// Timeframe selector and embed it in the query's `from:` clause.
 
 // One row per order: orderId, HTTP status, duration_ms, paymentStatus, path,
 // and request_id (the key that links to order-service logs). These fields live
 // across several log lines of the same trace, so we take the non-null value of
 // each per trace_id.
-export function ordersQuery(): string {
-  return `fetch logs
+export function ordersQuery(fromExpr: string): string {
+  return `fetch logs, from:${fromExpr}
 | filter k8s.container.name == "api-gateway" and startsWith(content, "{")
 | parse content, "JSON:o"
 | fieldsAdd tid = o[trace_id], rid = o[request_id], st = o[status], dur = o[duration_ms], oid = o[orderId], pay = o[paymentStatus], pth = o[path]
@@ -19,7 +19,7 @@ export function ordersQuery(): string {
 }
 
 // The structured lifecycle (received → created → paid → completed) for one order.
-// Uses an explicit 3h lookback so a selected order's logs are always found.
+// Explicit 3h lookback so a selected order's logs are always found.
 export function orderLogsQuery(traceId: string): string {
   const safe = traceId.replace(/[^a-f0-9]/gi, "");
   return `fetch logs, from:now()-3h
@@ -45,10 +45,9 @@ export function orderItemsQuery(requestId: string): string {
 | limit 10`;
 }
 
-// Root-cause reasons mined from ERROR logs across the app services (inherits
-// the app-wide timeframe).
-export function errorReasonsQuery(): string {
-  return `fetch logs
+// Root-cause reasons mined from ERROR logs across the app services.
+export function errorReasonsQuery(fromExpr: string): string {
+  return `fetch logs, from:${fromExpr}
 | filter loglevel == "ERROR" and in(k8s.container.name, {"api-gateway","worker","order-service","payment-service","notification-service"})
 | parse content, "JSON:o"
 | fieldsAdd reason = coalesce(o[err], o[msg], content)

@@ -12,7 +12,7 @@ const TOP_N = 50;
 
 export const SlowOrdersPage = () => {
   const { tf } = useTimeframe();
-  const { records, error, isLoading } = useDqlQuery<RawOrderRow>(ordersQuery());
+  const { records, error, isLoading } = useDqlQuery<RawOrderRow>(ordersQuery(tf.from));
   const slow = useMemo(() => bySlowest(parseOrders(records)).slice(0, TOP_N), [records]);
 
   return (

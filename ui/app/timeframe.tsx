@@ -2,17 +2,16 @@ import React, { createContext, useContext } from "react";
 
 export interface TimeframeOption {
   label: string;
-  start: string; // DQL expression fed to defaultTimeframeStart
-  end: string;
+  from: string; // DQL expression embedded in the query's `from:` clause
 }
 
 export const TIMEFRAMES: TimeframeOption[] = [
-  { label: "Last 15 minutes", start: "now()-15m", end: "now()" },
-  { label: "Last 1 hour", start: "now()-1h", end: "now()" },
-  { label: "Last 3 hours", start: "now()-3h", end: "now()" },
-  { label: "Last 6 hours", start: "now()-6h", end: "now()" },
-  { label: "Last 12 hours", start: "now()-12h", end: "now()" },
-  { label: "Last 24 hours", start: "now()-24h", end: "now()" },
+  { label: "Last 15 minutes", from: "now()-15m" },
+  { label: "Last 1 hour", from: "now()-1h" },
+  { label: "Last 3 hours", from: "now()-3h" },
+  { label: "Last 6 hours", from: "now()-6h" },
+  { label: "Last 12 hours", from: "now()-12h" },
+  { label: "Last 24 hours", from: "now()-24h" },
 ];
 
 export const DEFAULT_TIMEFRAME = TIMEFRAMES[1]; // Last 1 hour
