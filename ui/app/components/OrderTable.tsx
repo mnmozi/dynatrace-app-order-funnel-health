@@ -22,6 +22,8 @@ const columns = [
   { id: "duration", header: "Duration", accessor: (r: OrderRecord) => fmtDuration(r.durationMs) },
 ];
 
+const PAGE_SIZE = 25;
+
 export const OrderTable = ({
   orders,
   onSelect,
@@ -45,6 +47,8 @@ export const OrderTable = ({
             }
           : undefined
       }
-    />
+    >
+      <DataTable.Pagination defaultPageSize={PAGE_SIZE} />
+    </DataTable>
   </div>
 );
