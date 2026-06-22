@@ -4,6 +4,7 @@ import React from "react";
 import { Route, Routes } from "react-router-dom";
 import { Header } from "./components/Header";
 import { OnboardingModal } from "./components/OnboardingModal";
+import { SafeBoundary } from "./components/SafeBoundary";
 import { OrderInspectorPage } from "./pages/OrderInspectorPage";
 import { PaymentOutcomesPage } from "./pages/PaymentOutcomesPage";
 import { SlowOrdersPage } from "./pages/SlowOrdersPage";
@@ -28,7 +29,9 @@ export const App = () => {
         </Page.Main>
       </Page>
       <ToastContainer />
-      <OnboardingModal />
+      <SafeBoundary>
+        <OnboardingModal />
+      </SafeBoundary>
     </>
   );
 };
