@@ -8,6 +8,7 @@ export function ordersQuery(clause: string): string {
 | parse content, "JSON:o"
 | fieldsAdd tid = o[trace_id], rid = o[request_id], st = o[status], dur = o[duration_ms], oid = o[paymentOrderId], pay = o[paymentStatus], pth = o[path], cart = o[cartId], ic = o[itemCount]
 | filter isNotNull(tid)
+| filter contains(pth, "/orders") and not contains(pth, "/fulfill") and not contains(pth, "/cancel")
 | summarize orderId = max(toLong(oid)), status = max(toLong(st)), durationMs = max(toLong(dur)), payment = max(pay), path = max(pth), requestId = max(rid), itemCount = max(toLong(ic)), cartId = max(cart), start = min(timestamp), by:{tid}
 | sort start desc
 | limit 200`;
