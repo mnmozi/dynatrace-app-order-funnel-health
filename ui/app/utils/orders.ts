@@ -11,6 +11,8 @@ export interface RawOrderRow {
   payment: string | null;
   path: string | null;
   requestId?: string | null;
+  itemCount?: number | string | null;
+  cartId?: string | null;
   start: string;
 }
 
@@ -62,7 +64,7 @@ export function parseOrders(rows: RawOrderRow[]): OrderRecord[] {
       item: null,
       quantity: null,
       total: null,
-      cartItemCount: null,
+      cartItemCount: toNum(r.itemCount),
       paymentId: null,
       paymentAmount: null,
     };
@@ -124,6 +126,7 @@ export function mergePayments(orders: OrderRecord[], payments: PaymentRow[]): Or
       ...o,
       paymentId: toNum(p.paymentId) ?? o.paymentId,
       paymentAmount: toNum(p.amount) ?? o.paymentAmount,
+      total: o.total ?? toNum(p.amount),
       payment: p.status ?? o.payment,
     };
   });

@@ -5,7 +5,11 @@ import type { OrderRecord } from "../utils/orders";
 const fmtTime = (iso: string) => (iso.length >= 19 ? iso.slice(11, 19) : iso);
 const fmtDuration = (ms: number | null) => (ms === null ? "—" : `${ms} ms`);
 const fmtItem = (r: OrderRecord) =>
-  r.item ? `${r.item}${r.quantity ? ` ×${r.quantity}` : ""}` : "—";
+  r.item
+    ? `${r.item}${r.quantity ? ` ×${r.quantity}` : ""}`
+    : r.cartItemCount !== null
+      ? `Cart · ${r.cartItemCount} items`
+      : "—";
 const fmtTotal = (t: number | null) => (t === null ? "—" : `$${t.toFixed(2)}`);
 
 const columns = [

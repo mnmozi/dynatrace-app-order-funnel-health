@@ -78,17 +78,14 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
             <Text>
               {order.item
                 ? `${order.item}${order.quantity ? ` × ${order.quantity}` : ""}`
-                : "—"}
+                : order.cartItemCount !== null
+                  ? `Cart · ${order.cartItemCount} items`
+                  : "—"}
             </Text>
           </Row>
           <Row label="Total">
             <Text>{order.total === null ? "—" : `$${order.total.toFixed(2)}`}</Text>
           </Row>
-          {order.cartItemCount !== null && (
-            <Row label="Cart items">
-              <Text>{order.cartItemCount}</Text>
-            </Row>
-          )}
           <Row label="Status">
             <Text style={{ color: statusColor(order) }}>
               {order.status ?? "—"} ({order.outcome})
