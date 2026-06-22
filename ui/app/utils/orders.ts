@@ -31,6 +31,7 @@ export interface OrderRecord {
   quantity: number | null;
   total: number | null;
   cartItemCount: number | null;
+  cartId: string | null;
   paymentId: number | null;
   paymentAmount: number | null;
 }
@@ -65,6 +66,7 @@ export function parseOrders(rows: RawOrderRow[]): OrderRecord[] {
       quantity: null,
       total: null,
       cartItemCount: toNum(r.itemCount),
+      cartId: r.cartId ?? null,
       paymentId: null,
       paymentAmount: null,
     };

@@ -5,6 +5,7 @@ import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph, Text } from "@dynatrace/strato-components/typography";
 import { useDqlQuery } from "../hooks/useDqlQuery";
 import { QueryState } from "./QueryState";
+import { CartItems } from "./CartItems";
 import { orderLogsQuery } from "../queries/orders";
 import type { OrderRecord } from "../utils/orders";
 
@@ -123,6 +124,8 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
             Open logs ↗
           </button>
         </Flex>
+
+        {order.cartId && <CartItems cartId={order.cartId} />}
 
         <Heading level={6}>Lifecycle</Heading>
         {lifecycle}

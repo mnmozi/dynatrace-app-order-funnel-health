@@ -31,6 +31,15 @@ export function paymentBizQuery(clause: string): string {
 | limit 500`;
 }
 
+// Cart line items (cart.items_json) for a given cart id — parsed client-side.
+export function cartItemsQuery(cartId: string): string {
+  const safe = cartId.replace(/[^a-zA-Z0-9_-]/g, "");
+  return `fetch bizevents, from:now()-3h
+| filter event.type == "order.attempt" and \`cart.id\` == "${safe}" and isNotNull(\`cart.items_json\`)
+| fields itemsJson = \`cart.items_json\`
+| limit 1`;
+}
+
 // The structured lifecycle (received → created → paid → completed) for one order.
 export function orderLogsQuery(traceId: string): string {
   const safe = traceId.replace(/[^a-f0-9]/gi, "");
