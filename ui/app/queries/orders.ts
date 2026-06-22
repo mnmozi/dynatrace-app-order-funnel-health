@@ -1,9 +1,7 @@
-// Core data for all four tabs: per-order records reconstructed from the
-// structured api-gateway JSON logs, enriched with business fields from
-// order.attempt bizevents. Both take a DQL timeframe clause (e.g. `from:now()-1h`).
+// Core data: per-order records from the api-gateway logs, enriched with
+// order.attempt + payment.attempt bizevent fields (joined client-side on
+// order.id). All list queries take a DQL timeframe clause (e.g. `from:now()-1h`).
 
-// One row per order from the gateway logs (orderId, status, duration, payment,
-// path, request_id), reconstructed per trace_id.
 export function ordersQuery(clause: string): string {
   return `fetch logs, ${clause}
 | filter k8s.container.name == "api-gateway" and startsWith(content, "{")
@@ -15,18 +13,25 @@ export function ordersQuery(clause: string): string {
 | limit 200`;
 }
 
-// Business fields captured on order.attempt bizevents (item/quantity from the
-// request body, total/payment_status/id from the response body), keyed by
-// trace_id — merged into the log orders client-side.
+// order.attempt business fields (item/quantity/total/payment_status + cart size),
+// keyed by order.id.
 export function orderBizQuery(clause: string): string {
   return `fetch bizevents, ${clause}
-| filter event.type == "order.attempt"
-| fields trace_id, item = \`order.item\`, quantity = \`order.quantity\`, total = \`order.total\`, paymentStatus = \`order.payment_status\`, bizOrderId = \`order.id\`
+| filter event.type == "order.attempt" and isNotNull(\`order.id\`)
+| fields bizOrderId = \`order.id\`, item = \`order.item\`, quantity = \`order.quantity\`, total = \`order.total\`, paymentStatus = \`order.payment_status\`, cartItemCount = \`cart.item_count\`
+| limit 500`;
+}
+
+// payment.attempt record (amount, payment id, authoritative status), keyed by
+// the order it belongs to (payment.order_id_req == order.id).
+export function paymentBizQuery(clause: string): string {
+  return `fetch bizevents, ${clause}
+| filter event.type == "payment.attempt" and isNotNull(\`payment.order_id_req\`)
+| fields orderIdReq = \`payment.order_id_req\`, amount = \`payment.amount\`, paymentId = \`payment.id\`, status = \`payment.status\`
 | limit 500`;
 }
 
 // The structured lifecycle (received → created → paid → completed) for one order.
-// Explicit 3h lookback so a selected order's logs are always found.
 export function orderLogsQuery(traceId: string): string {
   const safe = traceId.replace(/[^a-f0-9]/gi, "");
   return `fetch logs, from:now()-3h

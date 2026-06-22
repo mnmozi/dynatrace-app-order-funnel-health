@@ -84,6 +84,11 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
           <Row label="Total">
             <Text>{order.total === null ? "—" : `$${order.total.toFixed(2)}`}</Text>
           </Row>
+          {order.cartItemCount !== null && (
+            <Row label="Cart items">
+              <Text>{order.cartItemCount}</Text>
+            </Row>
+          )}
           <Row label="Status">
             <Text style={{ color: statusColor(order) }}>
               {order.status ?? "—"} ({order.outcome})
@@ -94,6 +99,14 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
               {order.payment ?? "—"}
             </Text>
           </Row>
+          {order.paymentId !== null && (
+            <Row label="Payment record">
+              <Text>
+                #{order.paymentId}
+                {order.paymentAmount !== null ? ` · $${order.paymentAmount.toFixed(2)}` : ""}
+              </Text>
+            </Row>
+          )}
           <Row label="Duration">
             <Text>{order.durationMs === null ? "—" : `${order.durationMs} ms`}</Text>
           </Row>

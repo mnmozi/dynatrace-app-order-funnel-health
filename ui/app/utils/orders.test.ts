@@ -10,8 +10,10 @@ import {
   percentile,
   orderKpis,
   mergeBizEvents,
+  mergePayments,
   type RawOrderRow,
   type BizOrderRow,
+  type PaymentRow,
 } from "./orders";
 
 describe("toNum", () => {
@@ -186,18 +188,19 @@ describe("mergeBizEvents", () => {
     { tid: "abc", orderId: 30854, status: 201, durationMs: 4400, payment: null, path: "/api/orders", start: "t" },
     { tid: "def", orderId: null, status: 500, durationMs: 9, payment: null, path: "/api/orders", start: "t" },
   ]);
-  // bizevent trace_id deliberately differs from the order's traceId — match is on order.id.
+  // Match is on order.id (the OneAgent bizevent trace_id differs from the log one).
   const biz: BizOrderRow[] = [
-    { trace_id: "different-trace", item: "sku-598", quantity: "2", total: "19.98", paymentStatus: "approved", bizOrderId: "30854" },
+    { item: "sku-598", quantity: "2", total: "19.98", paymentStatus: "approved", cartItemCount: "3", bizOrderId: "30854" },
   ];
 
-  it("enriches the matching order with item/quantity/total/payment", () => {
+  it("enriches the matching order with item/quantity/total/payment/cart", () => {
     const out = mergeBizEvents(orders, biz);
     expect(out[0]).toMatchObject({
       item: "sku-598",
       quantity: 2,
       total: 19.98,
       payment: "approved",
+      cartItemCount: 3,
       orderId: 30854,
     });
   });
@@ -206,5 +209,24 @@ describe("mergeBizEvents", () => {
     const out = mergeBizEvents(orders, biz);
     expect(out[1].item).toBeNull();
     expect(out[1].total).toBeNull();
+  });
+});
+
+describe("mergePayments", () => {
+  const orders = parseOrders([
+    { tid: "abc", orderId: 33807, status: 201, durationMs: 4400, payment: null, path: "/api/orders", start: "t" },
+    { tid: "def", orderId: 999, status: 201, durationMs: 10, payment: null, path: "/api/orders", start: "t" },
+  ]);
+  const payments: PaymentRow[] = [
+    { orderIdReq: "33807", amount: "69.93", paymentId: "33370", status: "approved" },
+  ];
+
+  it("attaches the payment record by order id", () => {
+    const out = mergePayments(orders, payments);
+    expect(out[0]).toMatchObject({ paymentId: 33370, paymentAmount: 69.93, payment: "approved" });
+  });
+  it("leaves orders without a payment untouched", () => {
+    const out = mergePayments(orders, payments);
+    expect(out[1].paymentId).toBeNull();
   });
 });

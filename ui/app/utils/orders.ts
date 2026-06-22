@@ -21,13 +21,16 @@ export interface OrderRecord {
   durationMs: number | null;
   payment: string | null; // "approved" | "declined" | null
   path: string | null;
-  requestId: string | null; // links to order-service logs
+  requestId: string | null;
   start: string;
   outcome: Outcome;
-  // Business fields, merged from order.attempt bizevents (null until merged).
+  // Business fields merged from order.attempt / payment.attempt bizevents.
   item: string | null;
   quantity: number | null;
   total: number | null;
+  cartItemCount: number | null;
+  paymentId: number | null;
+  paymentAmount: number | null;
 }
 
 export function toNum(v: unknown): number | null {
@@ -59,24 +62,34 @@ export function parseOrders(rows: RawOrderRow[]): OrderRecord[] {
       item: null,
       quantity: null,
       total: null,
+      cartItemCount: null,
+      paymentId: null,
+      paymentAmount: null,
     };
   });
 }
 
-// Raw row from orderBizQuery() — business fields captured on order.attempt
-// bizevents, keyed by trace_id.
+// Raw row from orderBizQuery() — order.attempt business fields, keyed by order.id.
 export interface BizOrderRow {
-  trace_id: string;
   item: string | null;
   quantity: number | string | null;
   total: number | string | null;
   paymentStatus: string | null;
+  cartItemCount: number | string | null;
   bizOrderId: number | string | null;
 }
 
-// Enrich log-reconstructed orders with bizevent business fields, joined on
-// orderId. NOTE: the OneAgent bizevent trace_id differs from the app's OTel
-// trace_id in the gateway logs, but order.id matches across both sources.
+// Raw row from paymentBizQuery() — payment.attempt record, keyed by order id.
+export interface PaymentRow {
+  orderIdReq: number | string | null;
+  amount: number | string | null;
+  paymentId: number | string | null;
+  status: string | null;
+}
+
+// Enrich orders with order.attempt fields, joined on order.id. NOTE: the OneAgent
+// bizevent trace_id differs from the app's OTel trace_id in the logs, but
+// order.id matches across both sources.
 export function mergeBizEvents(orders: OrderRecord[], biz: BizOrderRow[]): OrderRecord[] {
   const byOrderId = new Map<number, BizOrderRow>();
   for (const b of biz) {
@@ -92,6 +105,26 @@ export function mergeBizEvents(orders: OrderRecord[], biz: BizOrderRow[]): Order
       quantity: toNum(b.quantity) ?? o.quantity,
       total: toNum(b.total) ?? o.total,
       payment: b.paymentStatus ?? o.payment,
+      cartItemCount: toNum(b.cartItemCount) ?? o.cartItemCount,
+    };
+  });
+}
+
+// Enrich orders with the payment.attempt record, joined on order id.
+export function mergePayments(orders: OrderRecord[], payments: PaymentRow[]): OrderRecord[] {
+  const byOrderId = new Map<number, PaymentRow>();
+  for (const p of payments) {
+    const id = toNum(p.orderIdReq);
+    if (id !== null) byOrderId.set(id, p);
+  }
+  return orders.map((o) => {
+    const p = o.orderId !== null ? byOrderId.get(o.orderId) : undefined;
+    if (!p) return o;
+    return {
+      ...o,
+      paymentId: toNum(p.paymentId) ?? o.paymentId,
+      paymentAmount: toNum(p.amount) ?? o.paymentAmount,
+      payment: p.status ?? o.payment,
     };
   });
 }
@@ -104,7 +137,7 @@ export interface PaymentSummary {
   approved: number;
   declined: number;
   total: number;
-  declineRate: number; // percent of decided payments that were declined
+  declineRate: number;
 }
 
 export function paymentSummary(orders: OrderRecord[]): PaymentSummary {
@@ -123,12 +156,10 @@ export function paymentSummary(orders: OrderRecord[]): PaymentSummary {
   };
 }
 
-// Slowest first; orders with unknown duration sort last.
 export function bySlowest(orders: OrderRecord[]): OrderRecord[] {
   return [...orders].sort((a, b) => (b.durationMs ?? -1) - (a.durationMs ?? -1));
 }
 
-// Free-text filter across an order's visible fields (needle pre-lowercased).
 export function matchesOrderFilter(o: OrderRecord, needle: string): boolean {
   const hay = [
     o.orderId === null ? "" : String(o.orderId),
@@ -143,7 +174,6 @@ export function matchesOrderFilter(o: OrderRecord, needle: string): boolean {
   return hay.includes(needle);
 }
 
-// p-th percentile of an ascending-sorted array (nearest-rank).
 export function percentile(sortedAsc: number[], p: number): number {
   if (sortedAsc.length === 0) return 0;
   const idx = Math.min(sortedAsc.length - 1, Math.floor((p / 100) * sortedAsc.length));
@@ -152,10 +182,10 @@ export function percentile(sortedAsc: number[], p: number): number {
 
 export interface OrderKpiSummary {
   total: number;
-  successRate: number; // percent created
-  declineRate: number; // percent of decided payments declined
+  successRate: number;
+  declineRate: number;
   p95DurationMs: number;
-  revenue: number; // sum of order.total
+  revenue: number;
 }
 
 export function orderKpis(orders: OrderRecord[]): OrderKpiSummary {
