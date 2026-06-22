@@ -1,11 +1,13 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { showToast } from "@dynatrace/strato-components-preview/notifications";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
 import { useDqlQuery } from "../hooks/useDqlQuery";
 import { QueryState } from "../components/QueryState";
 import { OrderExplorer } from "../components/OrderExplorer";
+import { OrderKpis } from "../components/OrderKpis";
 import { ordersQuery, ORDER_WINDOW_MINUTES } from "../queries/orders";
-import { parseOrders, type RawOrderRow } from "../utils/orders";
+import { parseOrders, isFailure, type RawOrderRow } from "../utils/orders";
 
 const LIVE_MS = 5000;
 
@@ -27,19 +29,34 @@ export const OrderInspectorPage = () => {
   );
   const orders = useMemo(() => parseOrders(records), [records]);
 
+  // Toast when a new failed order appears while Live is on.
+  const seenFailures = useRef<Set<string>>(new Set());
+  const primed = useRef(false);
+  useEffect(() => {
+    const failed = orders.filter(isFailure);
+    const fresh = failed.filter((o) => !seenFailures.current.has(o.traceId));
+    if (live && primed.current && fresh.length > 0) {
+      showToast({
+        title: `${fresh.length} new failed order${fresh.length > 1 ? "s" : ""}`,
+        message: fresh
+          .slice(0, 3)
+          .map((o) => `#${o.orderId ?? "?"} · ${o.status ?? "?"}`)
+          .join("   "),
+        type: "critical",
+      });
+    }
+    failed.forEach((o) => seenFailures.current.add(o.traceId));
+    if (orders.length > 0) primed.current = true;
+  }, [orders, live]);
+
   return (
     <Flex flexDirection="column" padding={32} gap={16} data-testid="order-inspector-page">
       <Heading>Order Inspector</Heading>
       <Paragraph>
         Individual orders reconstructed from api-gateway logs (last{" "}
-        {ORDER_WINDOW_MINUTES}m). Click an order — heatmap cell or row — to inspect its
-        lifecycle on the right.
+        {ORDER_WINDOW_MINUTES}m). Click an order — heatmap cell or row — to inspect it.
       </Paragraph>
-      <button
-        type="button"
-        onClick={() => setLive((l) => !l)}
-        style={toggleStyle(live)}
-      >
+      <button type="button" onClick={() => setLive((l) => !l)} style={toggleStyle(live)}>
         {live ? "● Live (5s) — click to pause" : "○ Go live (5s refresh)"}
       </button>
       <QueryState
@@ -48,6 +65,7 @@ export const OrderInspectorPage = () => {
         records={records}
         emptyMessage="No orders in this window."
       >
+        <OrderKpis orders={orders} />
         <OrderExplorer orders={orders} />
       </QueryState>
     </Flex>

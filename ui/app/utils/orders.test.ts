@@ -7,6 +7,8 @@ import {
   paymentSummary,
   bySlowest,
   matchesOrderFilter,
+  percentile,
+  orderKpis,
   type RawOrderRow,
 } from "./orders";
 
@@ -39,6 +41,7 @@ describe("parseOrders", () => {
       durationMs: "4377",
       payment: "approved",
       path: "/api/orders",
+      requestId: "req-1",
       start: "2026-06-20T00:33:27.378Z",
     },
     {
@@ -52,7 +55,7 @@ describe("parseOrders", () => {
     },
   ];
 
-  it("coerces fields and classifies the outcome", () => {
+  it("coerces fields, carries requestId, classifies the outcome", () => {
     const out = parseOrders(rows);
     expect(out[0]).toMatchObject({
       traceId: "abc",
@@ -60,9 +63,10 @@ describe("parseOrders", () => {
       status: 201,
       durationMs: 4377,
       payment: "approved",
+      requestId: "req-1",
       outcome: "created",
     });
-    expect(out[1]).toMatchObject({ orderId: null, status: 500, outcome: "server_error" });
+    expect(out[1]).toMatchObject({ orderId: null, status: 500, requestId: null, outcome: "server_error" });
   });
 
   it("isFailure is true only for 4xx/5xx", () => {
@@ -120,5 +124,38 @@ describe("matchesOrderFilter", () => {
   it("does not match unrelated text", () => {
     expect(matchesOrderFilter(order, "approved")).toBe(false);
     expect(matchesOrderFilter(order, "zzz")).toBe(false);
+  });
+});
+
+describe("percentile", () => {
+  it("is 0 for an empty array", () => {
+    expect(percentile([], 95)).toBe(0);
+  });
+  it("returns the nearest-rank value", () => {
+    const sorted = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    expect(percentile(sorted, 95)).toBe(10);
+    expect(percentile(sorted, 50)).toBe(6);
+  });
+});
+
+describe("orderKpis", () => {
+  const orders = parseOrders([
+    { tid: "1", orderId: 1, status: 201, durationMs: 100, payment: "approved", path: "/", start: "t" },
+    { tid: "2", orderId: 2, status: 201, durationMs: 200, payment: "declined", path: "/", start: "t" },
+    { tid: "3", orderId: null, status: 500, durationMs: 5, payment: null, path: "/", start: "t" },
+    { tid: "4", orderId: null, status: 404, durationMs: null, payment: null, path: "/", start: "t" },
+  ]);
+
+  it("computes total, success rate, decline rate, and p95", () => {
+    const k = orderKpis(orders);
+    expect(k.total).toBe(4);
+    expect(k.successRate).toBe(50); // 2 created of 4
+    expect(k.declineRate).toBeCloseTo(50, 1); // 1 declined of 2 decided
+    expect(k.p95DurationMs).toBe(200);
+  });
+
+  it("is all zero for no orders", () => {
+    const k = orderKpis([]);
+    expect(k).toEqual({ total: 0, successRate: 0, declineRate: 0, p95DurationMs: 0 });
   });
 });

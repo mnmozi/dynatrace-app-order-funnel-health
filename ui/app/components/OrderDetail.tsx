@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { sendIntent } from "@dynatrace-sdk/navigation";
+import { Modal } from "@dynatrace/strato-components-preview/overlays";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph, Text } from "@dynatrace/strato-components/typography";
 import { useDqlQuery } from "../hooks/useDqlQuery";
@@ -45,13 +46,36 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
     orderLogsQuery(order.traceId),
   );
   const [showItems, setShowItems] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
-  // Deep-link: open all logs for this trace in Notebook / Logs via dt.query.
   const openInNotebook = () => {
     sendIntent({
       "dt.query": `fetch logs | filter trace_id == "${order.traceId}" | sort timestamp asc`,
     });
   };
+
+  const lifecycle = (
+    <QueryState
+      isLoading={isLoading}
+      error={error}
+      records={records}
+      emptyMessage="No lifecycle log lines for this trace."
+    >
+      <Flex flexDirection="column" gap={2}>
+        {records.map((r, i) => {
+          const t = String(r.timestamp);
+          const time = t.length >= 23 ? t.slice(11, 23) : t;
+          const label = String(r.msg ?? r.event ?? "");
+          return (
+            <Paragraph key={i}>
+              {time} — {label}
+              {r.status ? ` [${r.status}]` : ""}
+            </Paragraph>
+          );
+        })}
+      </Flex>
+    </QueryState>
+  );
 
   return (
     <div
@@ -80,17 +104,17 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
           <Row label="Time">
             <Text>{order.start.length >= 19 ? order.start.slice(11, 19) : order.start}</Text>
           </Row>
-          <Row label="Trace">
-            <Text>{order.traceId.slice(0, 16)}…</Text>
-          </Row>
         </Flex>
 
         <Flex flexDirection="row" gap={8}>
           <button type="button" onClick={() => setShowItems((s) => !s)} style={linkButtonStyle}>
             {showItems ? "Hide items" : "Show items"}
           </button>
+          <button type="button" onClick={() => setExpanded(true)} style={linkButtonStyle}>
+            Expand ⤢
+          </button>
           <button type="button" onClick={openInNotebook} style={linkButtonStyle}>
-            Open logs in Notebook ↗
+            Open logs ↗
           </button>
         </Flex>
 
@@ -102,27 +126,23 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
           ))}
 
         <Heading level={6}>Lifecycle</Heading>
-        <QueryState
-          isLoading={isLoading}
-          error={error}
-          records={records}
-          emptyMessage="No lifecycle log lines for this trace."
-        >
-          <Flex flexDirection="column" gap={2}>
-            {records.map((r, i) => {
-              const t = String(r.timestamp);
-              const time = t.length >= 23 ? t.slice(11, 23) : t;
-              const label = String(r.msg ?? r.event ?? "");
-              return (
-                <Paragraph key={i}>
-                  {time} — {label}
-                  {r.status ? ` [${r.status}]` : ""}
-                </Paragraph>
-              );
-            })}
-          </Flex>
-        </QueryState>
+        {lifecycle}
       </Flex>
+
+      <Modal
+        title={`Order ${order.orderId ?? "(no id)"} — full lifecycle`}
+        show={expanded}
+        onDismiss={() => setExpanded(false)}
+        dismissible
+      >
+        <Flex flexDirection="column" gap={8}>
+          <Paragraph>
+            Trace {order.traceId} · {order.outcome} ·{" "}
+            {order.durationMs === null ? "—" : `${order.durationMs} ms`}
+          </Paragraph>
+          {lifecycle}
+        </Flex>
+      </Modal>
     </div>
   );
 };

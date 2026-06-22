@@ -101,3 +101,32 @@ export function matchesOrderFilter(o: OrderRecord, needle: string): boolean {
     .toLowerCase();
   return hay.includes(needle);
 }
+
+// p-th percentile of an ascending-sorted array (nearest-rank).
+export function percentile(sortedAsc: number[], p: number): number {
+  if (sortedAsc.length === 0) return 0;
+  const idx = Math.min(sortedAsc.length - 1, Math.floor((p / 100) * sortedAsc.length));
+  return sortedAsc[idx];
+}
+
+export interface OrderKpiSummary {
+  total: number;
+  successRate: number; // percent created
+  declineRate: number; // percent of decided payments declined
+  p95DurationMs: number;
+}
+
+export function orderKpis(orders: OrderRecord[]): OrderKpiSummary {
+  const total = orders.length;
+  const created = orders.filter((o) => o.outcome === "created").length;
+  const durations = orders
+    .map((o) => o.durationMs)
+    .filter((d): d is number => d !== null)
+    .sort((a, b) => a - b);
+  return {
+    total,
+    successRate: total > 0 ? (created / total) * 100 : 0,
+    declineRate: paymentSummary(orders).declineRate,
+    p95DurationMs: percentile(durations, 95),
+  };
+}
