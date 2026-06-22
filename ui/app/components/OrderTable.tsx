@@ -37,8 +37,8 @@ const columns = [
   { id: "duration", header: "Duration", accessor: (r: OrderRecord) => fmtDuration(r.durationMs) },
 ];
 
-const PAGE_SIZE = 25;
-
+// Pure table for the rows it's handed — pagination is owned by OrderExplorer so
+// the "showing X of Y" count and rows-per-page stay in sync with the summary.
 export const OrderTable = ({
   orders,
   onSelect,
@@ -62,8 +62,6 @@ export const OrderTable = ({
             }
           : undefined
       }
-    >
-      <DataTable.Pagination defaultPageSize={PAGE_SIZE} />
-    </DataTable>
+    />
   </div>
 );

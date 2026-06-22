@@ -3,7 +3,7 @@
   "environmentUrl": "https://asn8731h.sprint.apps.dynatracelabs.com",
   "app": {
     "name": "Order X-Ray",
-    "version": "0.25.2",
+    "version": "0.25.3",
     "description": "Per-order inspection mined from api-gateway logs for saas-demo-eks.",
     "id": "my.order.funnel.health",
     "scopes": [
