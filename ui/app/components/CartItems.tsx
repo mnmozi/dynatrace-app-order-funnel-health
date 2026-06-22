@@ -1,7 +1,7 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
-import { useDqlQuery } from "../hooks/useDqlQuery";
+import { useDqlQuery, type QueryCost } from "../hooks/useDqlQuery";
 import { QueryState } from "./QueryState";
 import { cartItemsQuery } from "../queries/orders";
 
@@ -15,10 +15,21 @@ interface CartLine {
 
 // Resolves a cart's line items by joining the log order's cartId to the
 // order.attempt bizevent's cart.items_json (a JSON-string array), parsed here.
-export const CartItems = ({ cartId }: { cartId: string }) => {
-  const { records, error, isLoading } = useDqlQuery<{ itemsJson: string }>(
+// Reports its Grail scan cost up via onCost.
+export const CartItems = ({
+  cartId,
+  onCost,
+}: {
+  cartId: string;
+  onCost?: (cost: QueryCost) => void;
+}) => {
+  const { records, error, isLoading, cost } = useDqlQuery<{ itemsJson: string }>(
     cartItemsQuery(cartId),
   );
+
+  useEffect(() => {
+    onCost?.({ scannedBytes: cost.scannedBytes, scannedRecords: cost.scannedRecords });
+  }, [cost.scannedBytes, cost.scannedRecords, onCost]);
 
   const lines = useMemo<CartLine[]>(() => {
     const raw = records[0]?.itemsJson;

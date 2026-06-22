@@ -3,7 +3,7 @@ import { sendIntent } from "@dynatrace-sdk/navigation";
 import { Modal } from "@dynatrace/strato-components-preview/overlays";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph, Text } from "@dynatrace/strato-components/typography";
-import { useDqlQuery } from "../hooks/useDqlQuery";
+import { useDqlQuery, type QueryCost } from "../hooks/useDqlQuery";
 import { QueryState } from "./QueryState";
 import { CartItems } from "./CartItems";
 import { orderLogsQuery } from "../queries/orders";
@@ -35,11 +35,19 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
 const linkBtn =
   "cursor-pointer rounded-md border border-[#3a4254] bg-[#1a2233] px-2.5 py-1.5 text-[#9bb4ff]";
 
+const fmtBytes = (n: number): string =>
+  n >= 1048576
+    ? `${(n / 1048576).toFixed(1)} MB`
+    : n >= 1024
+      ? `${(n / 1024).toFixed(1)} KB`
+      : `${n} B`;
+
 export const OrderDetail = ({ order }: { order: OrderRecord }) => {
-  const { records, error, isLoading } = useDqlQuery<LifecycleRow>(
+  const { records, error, isLoading, cost } = useDqlQuery<LifecycleRow>(
     orderLogsQuery(order.traceId),
   );
   const [expanded, setExpanded] = useState(false);
+  const [cartCost, setCartCost] = useState<QueryCost | null>(null);
 
   const openInNotebook = () => {
     sendIntent({
@@ -125,10 +133,16 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
           </button>
         </Flex>
 
-        {order.cartId && <CartItems cartId={order.cartId} />}
+        {order.cartId && <CartItems cartId={order.cartId} onCost={setCartCost} />}
 
         <Heading level={6}>Lifecycle</Heading>
         {lifecycle}
+
+        <Paragraph style={{ color: "#8a96ab", fontSize: 12 }}>
+          Query cost: {fmtBytes(cost.scannedBytes + (cartCost?.scannedBytes ?? 0))} ·{" "}
+          {(cost.scannedRecords + (cartCost?.scannedRecords ?? 0)).toLocaleString()} records
+          scanned ({order.cartId ? "2 queries" : "1 query"})
+        </Paragraph>
       </Flex>
 
       <Modal
