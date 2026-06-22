@@ -5,8 +5,9 @@ import { DataTable } from "@dynatrace/strato-components-preview/tables";
 import { useDqlQuery } from "../hooks/useDqlQuery";
 import { QueryState } from "../components/QueryState";
 import { OrderExplorer } from "../components/OrderExplorer";
-import { ordersQuery, errorReasonsQuery, ERROR_WINDOW_MINUTES } from "../queries/orders";
+import { ordersQuery, errorReasonsQuery } from "../queries/orders";
 import { parseOrders, isFailure, type RawOrderRow } from "../utils/orders";
+import { useTimeframe } from "../timeframe";
 
 interface ReasonRow {
   "k8s.container.name": string;
@@ -27,6 +28,7 @@ const reasonColumns = [
 ];
 
 export const FailureTriagePage = () => {
+  const { tf } = useTimeframe();
   const ordersQ = useDqlQuery<RawOrderRow>(ordersQuery());
   const reasonsQ = useDqlQuery<ReasonRow>(errorReasonsQuery());
 
@@ -49,7 +51,7 @@ export const FailureTriagePage = () => {
       <Heading>Failure Triage</Heading>
 
       <Flex flexDirection="column" gap={8}>
-        <Heading level={3}>Top failure reasons (last {ERROR_WINDOW_MINUTES}m)</Heading>
+        <Heading level={3}>Top failure reasons ({tf.label.toLowerCase()})</Heading>
         <Paragraph>
           The &quot;why&quot; behind failures, mined from ERROR logs across services.
         </Paragraph>

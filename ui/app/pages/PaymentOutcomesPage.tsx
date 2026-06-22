@@ -4,10 +4,12 @@ import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
 import { useDqlQuery } from "../hooks/useDqlQuery";
 import { QueryState } from "../components/QueryState";
 import { OrderExplorer } from "../components/OrderExplorer";
-import { ordersQuery, ORDER_WINDOW_MINUTES } from "../queries/orders";
+import { ordersQuery } from "../queries/orders";
 import { parseOrders, paymentSummary, type RawOrderRow } from "../utils/orders";
+import { useTimeframe } from "../timeframe";
 
 export const PaymentOutcomesPage = () => {
+  const { tf } = useTimeframe();
   const { records, error, isLoading } = useDqlQuery<RawOrderRow>(ordersQuery());
   const orders = useMemo(() => parseOrders(records), [records]);
   const summary = useMemo(() => paymentSummary(orders), [orders]);
@@ -17,7 +19,7 @@ export const PaymentOutcomesPage = () => {
     <Flex flexDirection="column" padding={32} gap={16} data-testid="payment-outcomes-page">
       <Heading>Payment Outcomes</Heading>
       <Paragraph>
-        Approved vs declined, mined from the gateway logs (last {ORDER_WINDOW_MINUTES}m).
+        Approved vs declined, mined from the gateway logs ({tf.label.toLowerCase()}).
       </Paragraph>
       <QueryState
         isLoading={isLoading}

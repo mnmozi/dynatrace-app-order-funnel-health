@@ -6,8 +6,9 @@ import { useDqlQuery } from "../hooks/useDqlQuery";
 import { QueryState } from "../components/QueryState";
 import { OrderExplorer } from "../components/OrderExplorer";
 import { OrderKpis } from "../components/OrderKpis";
-import { ordersQuery, ORDER_WINDOW_MINUTES } from "../queries/orders";
+import { ordersQuery } from "../queries/orders";
 import { parseOrders, isFailure, type RawOrderRow } from "../utils/orders";
+import { useTimeframe } from "../timeframe";
 
 const LIVE_MS = 5000;
 
@@ -22,6 +23,7 @@ const toggleStyle = (live: boolean): React.CSSProperties => ({
 });
 
 export const OrderInspectorPage = () => {
+  const { tf } = useTimeframe();
   const [live, setLive] = useState(false);
   const { records, error, isLoading } = useDqlQuery<RawOrderRow>(
     ordersQuery(),
@@ -53,8 +55,8 @@ export const OrderInspectorPage = () => {
     <Flex flexDirection="column" padding={32} gap={16} data-testid="order-inspector-page">
       <Heading>Order Inspector</Heading>
       <Paragraph>
-        Individual orders reconstructed from api-gateway logs (last{" "}
-        {ORDER_WINDOW_MINUTES}m). Click an order — heatmap cell or row — to inspect it.
+        Individual orders reconstructed from api-gateway logs ({tf.label.toLowerCase()}).
+        Click an order — heatmap cell or row — to inspect it.
       </Paragraph>
       <button type="button" onClick={() => setLive((l) => !l)} style={toggleStyle(live)}>
         {live ? "● Live (5s) — click to pause" : "○ Go live (5s refresh)"}
