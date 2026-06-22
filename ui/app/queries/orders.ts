@@ -45,6 +45,61 @@ export function trendQuery(clause: string, bin: string): string {
 | limit 300`;
 }
 
+// Best-selling items: expand each order's cart.items_json array server-side and
+// aggregate quantity + revenue per item across the whole window.
+export function topItemsQuery(clause: string): string {
+  return `fetch bizevents, ${clause}
+| filter event.type == "order.attempt" and isNotNull(\`cart.items_json\`)
+| parse \`cart.items_json\`, "JSON_ARRAY:items"
+| expand items
+| fieldsAdd item = items[item], qty = toLong(items[quantity]), lineTotal = toDouble(items[total])
+| filter isNotNull(item)
+| summarize qty = sum(qty), revenue = round(sum(lineTotal), decimals: 2), lines = count(), by:{ item }
+| sort revenue desc
+| limit 25`;
+}
+
+// Orders grouped by customer (user_id from the gateway logs): volume, failures,
+// failure rate, p95 latency — over the whole window.
+export function customersQuery(clause: string): string {
+  return `fetch logs, ${clause}
+| filter k8s.container.name == "api-gateway" and startsWith(content, "{")
+| parse content, "JSON:o"
+| fieldsAdd pth = o[path], user = o[user_id], st = toLong(o[status]), dur = toLong(o[duration_ms])
+| filter contains(pth, "/orders") and isNotNull(user) and isNotNull(st)
+| summarize orders = count(), failed = countIf(st >= 400), p95 = round(percentile(dur, 95)), by:{ user }
+| fieldsAdd failureRate = round(failed * 100.0 / orders, decimals: 1)
+| sort orders desc
+| limit 50`;
+}
+
+// Declines bucketed by order value — the demo emits no decline reason, so this
+// analyzes declines by the dimension we have (amount): rate + value at risk.
+export function declineBandsQuery(clause: string): string {
+  return `fetch bizevents, ${clause}
+| filter event.type == "payment.attempt"
+| fieldsAdd band = if(\`payment.amount\` < 50, "< $50", else: if(\`payment.amount\` < 100, "$50–100", else: if(\`payment.amount\` < 150, "$100–150", else: "$150+")))
+| summarize total = count(), declined = countIf(\`payment.status\` == "declined"), declinedValue = round(sum(if(\`payment.status\` == "declined", \`payment.amount\`, else: 0)), decimals: 2), by:{ band }
+| fieldsAdd declineRate = round(declined * 100.0 / total, decimals: 2)`;
+}
+
+// True-window funnel: order outcomes from the gateway logs (one row per order).
+export function flowOutcomesQuery(clause: string): string {
+  return `fetch logs, ${clause}
+| filter k8s.container.name == "api-gateway" and startsWith(content, "{")
+| parse content, "JSON:o"
+| fieldsAdd pth = o[path], st = toLong(o[status])
+| filter contains(pth, "/orders") and isNotNull(st)
+| summarize created = countIf(st == 201), failed4xx = countIf(st >= 400 and st < 500), failed5xx = countIf(st >= 500)`;
+}
+
+// True-window payment split (approved vs declined) for the funnel's last stage.
+export function flowPaymentsQuery(clause: string): string {
+  return `fetch bizevents, ${clause}
+| filter event.type == "payment.attempt"
+| summarize approved = countIf(\`payment.status\` == "approved"), declined = countIf(\`payment.status\` == "declined")`;
+}
+
 // Order ids the app has marked investigated (written back to Grail via the
 // ingest-investigation app function). Used to highlight those rows.
 export function investigatedQuery(clause: string): string {

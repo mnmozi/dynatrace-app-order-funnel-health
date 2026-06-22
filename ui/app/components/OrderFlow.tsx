@@ -1,6 +1,5 @@
 import React from "react";
-import { orderFlow } from "../utils/flow";
-import type { OrderRecord } from "../utils/orders";
+import type { OrderFlowCounts } from "../utils/flow";
 
 const C = {
   attempted: "#4a5b7a",
@@ -32,8 +31,8 @@ const AX = 20;
 const BX = 290;
 const CX = 560;
 
-export const OrderFlow = ({ orders }: { orders: OrderRecord[] }) => {
-  const f = orderFlow(orders);
+export const OrderFlow = ({ counts }: { counts: OrderFlowCounts }) => {
+  const f = counts;
   const unit = (H - TOP - 40) / Math.max(f.attempted, 1);
   const pct = (n: number, d: number) => (d > 0 ? `${((n / d) * 100).toFixed(0)}%` : "0%");
 

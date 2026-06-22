@@ -3,6 +3,7 @@ import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
 import { QueryState } from "../components/QueryState";
 import { OrderExplorer } from "../components/OrderExplorer";
+import { DeclineBands } from "../components/DeclineBands";
 import { useOrders } from "../hooks/useOrders";
 import { paymentSummary } from "../utils/orders";
 import { useTimeframe } from "../timeframe";
@@ -31,6 +32,7 @@ export const PaymentOutcomesPage = () => {
           {summary.declineRate.toFixed(1)}% &nbsp;·&nbsp; type “declined” in the filter to isolate
           failures.
         </Paragraph>
+        <DeclineBands clause={tf.clause} />
         {withPayment.length ? (
           <OrderExplorer orders={withPayment} />
         ) : (
