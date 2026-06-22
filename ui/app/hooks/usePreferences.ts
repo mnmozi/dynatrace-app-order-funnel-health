@@ -4,6 +4,9 @@ const PREFS_KEY = "order-xray-prefs";
 
 export interface Prefs {
   onboarded?: boolean;
+  operator?: string;
+  slaPct?: number;
+  slaWindowMin?: number;
 }
 
 // Per-user preferences persisted via the app-state service. Degrades gracefully

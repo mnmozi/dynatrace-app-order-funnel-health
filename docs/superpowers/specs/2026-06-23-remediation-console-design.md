@@ -27,9 +27,12 @@ building directly on the working write-back (`orderxray.order.investigated`).
 ## Architecture — pure event-sourced on Grail
 
 Every remediation action is one immutable `orderxray.order.remediation` bizevent.
-An order's **current state is derived** as the latest remediation event for its
-`order.id` (`summarize …, by:{order.id}` taking the max-timestamp row). There is
-no mutable "ticket" store. Ingest latency (~seconds) is hidden with the same
+An item's **current state is derived** as the latest remediation event for its
+`ref.id` (`summarize …, by:{ref.id}` taking the max-timestamp row). `ref.id` is a
+generic entity key — `order:<id>` for declines, `trace:<tid>` for 5xx — because
+**5xx orders have no order id** (verified: 0 of 421 5xx lines carry one; they
+fail before an order id is assigned), while declines come from bizevents with a
+different trace context. There is no mutable "ticket" store. Ingest latency (~seconds) is hidden with the same
 optimistic client-side overlay already used for "Mark investigated."
 
 ```
@@ -48,8 +51,9 @@ Bizevent type `orderxray.order.remediation`, ingested by an app function with
 |---|---|---|---|
 | `event.type` | string | always | `"orderxray.order.remediation"` |
 | `event.provider` | string | always | `"order-xray-app"` |
-| `order.id` | long | always | the order being worked |
-| `trace_id` | string | always | for deep-link to the lifecycle |
+| `ref.id` | string | always | entity key state is summarized by: `order:<id>` (declines) or `trace:<tid>` (5xx) |
+| `order.id` | long | declines | order id; **null for 5xx** (no id assigned before failure) |
+| `trace_id` | string | always | gateway trace; deep-link + the 5xx key |
 | `remediation.status` | string | always | `"acked"` \| `"resolved"` |
 | `remediation.reason` | string | always | `"failed_5xx"` \| `"declined"` |
 | `remediation.outcome` | string | on resolve | `"resolved"` \| `"refunded"` \| `"escalated"` \| `"wontfix"` |
@@ -83,12 +87,13 @@ nullable `order.value` handle this; no separate flow.
 1. **Queue queries (two sources, different tables)** — 5xx failures come from the
    gateway **logs**; declined payments come from **bizevents** (`payment.attempt`).
    These are two separate DQL queries, each normalized to a common queue-item
-   shape (`order.id`, `reason`, `order.value`, `customer`/user_id, `failureTime`,
-   `trace_id`) and concatenated client-side into one queue list.
+   shape (`ref.id`, `reason`, `order.id`?, `order.value`?, `customer`/user_id?,
+   `failureTime`, `trace_id`) and concatenated client-side into one queue list.
+   `ref.id` = `order:<order_id_req>` for declines, `trace:<trace_id>` for 5xx.
 2. **Remediation-state query** — latest `orderxray.order.remediation` event per
-   `order.id` (`summarize status=takeMax-by-timestamp, owner, outcome,
-   resolvedAt, …, by:{order.id}`).
-3. **Merge** client-side on `order.id` → queue items with derived
+   `ref.id` (`summarize` taking the max-timestamp row's `status`, `owner`,
+   `outcome`, `resolvedAt`, …, `by:{ref.id}`).
+3. **Merge** client-side on `ref.id` → queue items with derived
    `status` (New/Acked/Resolved), `owner`, `resolvedAt`.
 4. **Optimistic overlay** for items acted on this session (instant row update
    before the event is queryable).

@@ -109,6 +109,39 @@ export function investigatedQuery(clause: string): string {
 | limit 2000`;
 }
 
+// Remediation queue — 5xx failures from the gateway logs (no order id exists at
+// failure time, so keyed by trace: ref). One row per failed trace.
+export function failuresQueueQuery(clause: string): string {
+  return `fetch logs, ${clause}
+| filter k8s.container.name == "api-gateway" and startsWith(content, "{")
+| parse content, "JSON:o"
+| fieldsAdd st = toLong(o[status]), pth = o[path], tid = o[trace_id], usr = o[user_id]
+| filter contains(pth, "/orders") and st >= 500 and isNotNull(tid)
+| summarize failureTime = min(timestamp), user = takeFirst(usr), by:{ tid }
+| fieldsAdd refId = concat("trace:", tid), reason = "failed_5xx"
+| sort failureTime desc
+| limit 200`;
+}
+
+// Remediation queue — declined payments from bizevents (keyed by order: ref).
+export function declinesQueueQuery(clause: string): string {
+  return `fetch bizevents, ${clause}
+| filter event.type == "payment.attempt" and \`payment.status\` == "declined" and isNotNull(\`payment.order_id_req\`)
+| summarize failureTime = min(timestamp), value = takeMax(toDouble(\`payment.amount\`)), by:{ orderId = toLong(\`payment.order_id_req\`) }
+| fieldsAdd refId = concat("order:", toString(orderId)), reason = "declined"
+| sort failureTime desc
+| limit 200`;
+}
+
+// Latest remediation event per ref.id (sort desc + takeFirst = the latest row).
+export function remediationEventsQuery(clause: string): string {
+  return `fetch bizevents, ${clause}
+| filter event.type == "orderxray.order.remediation" and isNotNull(\`ref.id\`)
+| sort timestamp desc
+| summarize status = takeFirst(\`remediation.status\`), owner = takeFirst(\`remediation.owner\`), outcome = takeFirst(\`remediation.outcome\`), reason = takeFirst(\`remediation.reason\`), lastAt = takeFirst(timestamp), by:{ refId = \`ref.id\` }
+| limit 1000`;
+}
+
 // Cart line items (cart.items_json) for a given cart id — parsed client-side.
 export function cartItemsQuery(cartId: string): string {
   const safe = cartId.replace(/[^a-zA-Z0-9_-]/g, "");
