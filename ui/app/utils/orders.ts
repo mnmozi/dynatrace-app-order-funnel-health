@@ -75,11 +75,16 @@ export interface BizOrderRow {
 }
 
 // Enrich log-reconstructed orders with bizevent business fields, joined on
-// trace_id. Bizevent values win for item/quantity/total/payment when present.
+// orderId. NOTE: the OneAgent bizevent trace_id differs from the app's OTel
+// trace_id in the gateway logs, but order.id matches across both sources.
 export function mergeBizEvents(orders: OrderRecord[], biz: BizOrderRow[]): OrderRecord[] {
-  const byTrace = new Map(biz.map((b) => [b.trace_id, b]));
+  const byOrderId = new Map<number, BizOrderRow>();
+  for (const b of biz) {
+    const id = toNum(b.bizOrderId);
+    if (id !== null) byOrderId.set(id, b);
+  }
   return orders.map((o) => {
-    const b = byTrace.get(o.traceId);
+    const b = o.orderId !== null ? byOrderId.get(o.orderId) : undefined;
     if (!b) return o;
     return {
       ...o,
@@ -87,7 +92,6 @@ export function mergeBizEvents(orders: OrderRecord[], biz: BizOrderRow[]): Order
       quantity: toNum(b.quantity) ?? o.quantity,
       total: toNum(b.total) ?? o.total,
       payment: b.paymentStatus ?? o.payment,
-      orderId: o.orderId ?? toNum(b.bizOrderId),
     };
   });
 }

@@ -183,14 +183,15 @@ describe("orderKpis", () => {
 
 describe("mergeBizEvents", () => {
   const orders = parseOrders([
-    { tid: "abc", orderId: null, status: 201, durationMs: 4400, payment: null, path: "/api/orders", start: "t" },
+    { tid: "abc", orderId: 30854, status: 201, durationMs: 4400, payment: null, path: "/api/orders", start: "t" },
     { tid: "def", orderId: null, status: 500, durationMs: 9, payment: null, path: "/api/orders", start: "t" },
   ]);
+  // bizevent trace_id deliberately differs from the order's traceId — match is on order.id.
   const biz: BizOrderRow[] = [
-    { trace_id: "abc", item: "sku-598", quantity: "2", total: "19.98", paymentStatus: "approved", bizOrderId: "30854" },
+    { trace_id: "different-trace", item: "sku-598", quantity: "2", total: "19.98", paymentStatus: "approved", bizOrderId: "30854" },
   ];
 
-  it("enriches the matching order with item/quantity/total/payment/id", () => {
+  it("enriches the matching order with item/quantity/total/payment", () => {
     const out = mergeBizEvents(orders, biz);
     expect(out[0]).toMatchObject({
       item: "sku-598",
