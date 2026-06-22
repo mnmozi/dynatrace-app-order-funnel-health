@@ -15,6 +15,7 @@ import { OrderInspectorPage } from "./pages/OrderInspectorPage";
 import { PaymentOutcomesPage } from "./pages/PaymentOutcomesPage";
 import { SlowOrdersPage } from "./pages/SlowOrdersPage";
 import { FailureTriagePage } from "./pages/FailureTriagePage";
+import { OrderFlowPage } from "./pages/OrderFlowPage";
 import { StarterPage } from "./pages/StarterPage";
 
 export const App = () => {
@@ -35,6 +36,7 @@ export const App = () => {
             <Route path="/payments" element={<PaymentOutcomesPage />} />
             <Route path="/slow" element={<SlowOrdersPage />} />
             <Route path="/failures" element={<FailureTriagePage />} />
+            <Route path="/flow" element={<OrderFlowPage />} />
             <Route path="/starter" element={<StarterPage />} />
           </Routes>
         </Page.Main>
