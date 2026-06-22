@@ -15,21 +15,24 @@ export function ordersQuery(clause: string): string {
 }
 
 // order.attempt business fields (item/quantity/total/payment_status + cart size),
-// keyed by order.id.
+// keyed by order.id. Newest first so the limit covers the recent orders.
 export function orderBizQuery(clause: string): string {
   return `fetch bizevents, ${clause}
 | filter event.type == "order.attempt" and isNotNull(\`order.id\`)
-| fields bizOrderId = \`order.id\`, item = \`order.item\`, quantity = \`order.quantity\`, total = \`order.total\`, paymentStatus = \`order.payment_status\`, cartItemCount = \`cart.item_count\`
-| limit 500`;
+| sort timestamp desc
+| limit 1000
+| fields bizOrderId = \`order.id\`, item = \`order.item\`, quantity = \`order.quantity\`, total = \`order.total\`, paymentStatus = \`order.payment_status\`, cartItemCount = \`cart.item_count\``;
 }
 
 // payment.attempt record (amount, payment id, authoritative status), keyed by
-// the order it belongs to (payment.order_id_req == order.id).
+// the order it belongs to (payment.order_id_req == order.id). Newest first so
+// the limit covers the recent orders.
 export function paymentBizQuery(clause: string): string {
   return `fetch bizevents, ${clause}
 | filter event.type == "payment.attempt" and isNotNull(\`payment.order_id_req\`)
-| fields orderIdReq = \`payment.order_id_req\`, amount = \`payment.amount\`, paymentId = \`payment.id\`, status = \`payment.status\`
-| limit 500`;
+| sort timestamp desc
+| limit 1000
+| fields orderIdReq = \`payment.order_id_req\`, amount = \`payment.amount\`, paymentId = \`payment.id\`, status = \`payment.status\``;
 }
 
 // Cart line items (cart.items_json) for a given cart id — parsed client-side.
