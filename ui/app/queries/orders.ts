@@ -35,6 +35,15 @@ export function paymentBizQuery(clause: string): string {
 | fields orderIdReq = \`payment.order_id_req\`, amount = \`payment.amount\`, paymentId = \`payment.id\`, status = \`payment.status\``;
 }
 
+// Order ids the app has marked investigated (written back to Grail via the
+// ingest-investigation app function). Used to highlight those rows.
+export function investigatedQuery(clause: string): string {
+  return `fetch bizevents, ${clause}
+| filter event.type == "orderxray.order.investigated" and isNotNull(\`order.id\`)
+| summarize last = max(timestamp), by:{orderId = \`order.id\`}
+| limit 2000`;
+}
+
 // Cart line items (cart.items_json) for a given cart id — parsed client-side.
 export function cartItemsQuery(cartId: string): string {
   const safe = cartId.replace(/[^a-zA-Z0-9_-]/g, "");

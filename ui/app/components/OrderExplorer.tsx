@@ -6,7 +6,7 @@ import { OrderTable } from "./OrderTable";
 import { OrderHeatmap } from "./OrderHeatmap";
 import { OrderDetail } from "./OrderDetail";
 import { ordersToCsv } from "../utils/csv";
-import { matchesOrderFilter, type OrderRecord } from "../utils/orders";
+import { markInvestigated, matchesOrderFilter, type OrderRecord } from "../utils/orders";
 
 const exportButtonStyle: React.CSSProperties = {
   cursor: "pointer",
@@ -23,11 +23,19 @@ const exportButtonStyle: React.CSSProperties = {
 export const OrderExplorer = ({ orders }: { orders: OrderRecord[] }) => {
   const [selected, setSelected] = useState<OrderRecord | null>(null);
   const [query, setQuery] = useState("");
+  // Orders just marked this session — overlays the Grail read-back so the table
+  // and heatmap highlight instantly, before the ingested event is queryable.
+  const [justInvestigated, setJustInvestigated] = useState<Set<number>>(new Set());
+
+  const effective = useMemo(
+    () => markInvestigated(orders, justInvestigated),
+    [orders, justInvestigated],
+  );
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return needle ? orders.filter((o) => matchesOrderFilter(o, needle)) : orders;
-  }, [orders, query]);
+    return needle ? effective.filter((o) => matchesOrderFilter(o, needle)) : effective;
+  }, [effective, query]);
 
   const handleChange = (v: unknown) => {
     if (typeof v === "string") setQuery(v);
@@ -70,7 +78,17 @@ export const OrderExplorer = ({ orders }: { orders: OrderRecord[] }) => {
       </div>
       <div style={{ flex: "0 0 440px", position: "sticky", top: 16 }}>
         {selected ? (
-          <OrderDetail key={selected.traceId} order={selected} />
+          <OrderDetail
+            key={selected.traceId}
+            order={selected}
+            onInvestigated={(id) =>
+              setJustInvestigated((prev) => {
+                const next = new Set(prev);
+                next.add(id);
+                return next;
+              })
+            }
+          />
         ) : (
           <div style={{ border: "1px dashed #3a4254", borderRadius: 8, padding: 16 }}>
             <Paragraph>Select an order (cell or row) to inspect its lifecycle.</Paragraph>

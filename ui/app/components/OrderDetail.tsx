@@ -44,18 +44,28 @@ const fmtBytes = (n: number): string =>
       ? `${(n / 1024).toFixed(1)} KB`
       : `${n} B`;
 
-export const OrderDetail = ({ order }: { order: OrderRecord }) => {
+export const OrderDetail = ({
+  order,
+  onInvestigated,
+}: {
+  order: OrderRecord;
+  onInvestigated?: (orderId: number) => void;
+}) => {
   const { records, error, isLoading, cost } = useDqlQuery<LifecycleRow>(
     orderLogsQuery(order.traceId),
   );
   const [expanded, setExpanded] = useState(false);
   const [cartCost, setCartCost] = useState<QueryCost | null>(null);
   const [investigating, setInvestigating] = useState(false);
+  const [doneLocal, setDoneLocal] = useState(false);
+  const investigated = order.investigated || doneLocal;
 
   const onInvestigate = async () => {
     setInvestigating(true);
     try {
       await markOrderInvestigated(order.orderId, order.traceId);
+      setDoneLocal(true);
+      if (order.orderId !== null) onInvestigated?.(order.orderId);
       showToast({
         title: "Order marked investigated",
         message: `orderxray.order.investigated written to Grail for #${order.orderId ?? "?"}`,
@@ -104,7 +114,14 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
   return (
     <div data-testid="order-detail" className="rounded-lg border border-[#3a4254] p-4">
       <Flex flexDirection="column" gap={12}>
-        <Heading level={4}>Order {order.orderId ?? "(no id)"}</Heading>
+        <Flex justifyContent="space-between" alignItems="center" gap={8}>
+          <Heading level={4}>Order {order.orderId ?? "(no id)"}</Heading>
+          {investigated && (
+            <span className="rounded-md border border-[#6b5d0a] bg-[#2a2607] px-2 py-0.5 text-[#f5d90a]">
+              ✓ Investigated
+            </span>
+          )}
+        </Flex>
         <Flex flexDirection="column" gap={4}>
           <Row label="Item">
             <Text>
@@ -157,10 +174,10 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
           <button
             type="button"
             onClick={onInvestigate}
-            disabled={investigating}
+            disabled={investigating || investigated}
             className={linkBtn}
           >
-            {investigating ? "Writing…" : "Mark investigated ✓"}
+            {investigating ? "Writing…" : investigated ? "Investigated ✓" : "Mark investigated ✓"}
           </button>
         </Flex>
 

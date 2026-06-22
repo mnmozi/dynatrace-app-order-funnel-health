@@ -13,11 +13,18 @@ const fmtItem = (r: OrderRecord) =>
 const fmtTotal = (t: number | null) => (t === null ? "—" : `$${t.toFixed(2)}`);
 
 const columns = [
+  {
+    id: "investigated",
+    header: "🔎",
+    accessor: (r: OrderRecord) => (r.investigated ? "✓" : ""),
+    autoWidth: true,
+  },
   { id: "time", header: "Time", accessor: (r: OrderRecord) => fmtTime(r.start) },
   {
     id: "orderId",
     header: "Order",
-    accessor: (r: OrderRecord) => (r.orderId === null ? "—" : String(r.orderId)),
+    accessor: (r: OrderRecord) =>
+      r.orderId === null ? "—" : `${r.investigated ? "✓ " : ""}${r.orderId}`,
   },
   { id: "item", header: "Item", accessor: fmtItem },
   { id: "total", header: "Total", accessor: (r: OrderRecord) => fmtTotal(r.total) },

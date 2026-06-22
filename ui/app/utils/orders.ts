@@ -34,6 +34,8 @@ export interface OrderRecord {
   cartId: string | null;
   paymentId: number | null;
   paymentAmount: number | null;
+  // True if the app has written an orderxray.order.investigated event for it.
+  investigated: boolean;
 }
 
 export function toNum(v: unknown): number | null {
@@ -69,6 +71,7 @@ export function parseOrders(rows: RawOrderRow[]): OrderRecord[] {
       cartId: r.cartId ?? null,
       paymentId: null,
       paymentAmount: null,
+      investigated: false,
     };
   });
 }
@@ -134,6 +137,30 @@ export function mergePayments(orders: OrderRecord[], payments: PaymentRow[]): Or
   });
 }
 
+// Raw row from investigatedQuery() — one per investigated order id.
+export interface InvestigatedRow {
+  orderId: number | string | null;
+  last?: string | null;
+}
+
+// Build the set of investigated order ids (read back from Grail).
+export function investigatedIdSet(rows: InvestigatedRow[]): Set<number> {
+  const ids = new Set<number>();
+  for (const r of rows) {
+    const id = toNum(r.orderId);
+    if (id !== null) ids.add(id);
+  }
+  return ids;
+}
+
+// Flag each order whose id is in the investigated set.
+export function markInvestigated(orders: OrderRecord[], ids: Set<number>): OrderRecord[] {
+  if (ids.size === 0) return orders;
+  return orders.map((o) =>
+    o.orderId !== null && ids.has(o.orderId) ? { ...o, investigated: true } : o,
+  );
+}
+
 export function isFailure(o: OrderRecord): boolean {
   return o.outcome === "client_error" || o.outcome === "server_error";
 }
@@ -173,6 +200,7 @@ export function matchesOrderFilter(o: OrderRecord, needle: string): boolean {
     o.path ?? "",
     o.outcome,
     o.item ?? "",
+    o.investigated ? "investigated" : "",
   ]
     .join(" ")
     .toLowerCase();
