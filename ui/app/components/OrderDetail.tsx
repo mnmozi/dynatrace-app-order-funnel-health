@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { sendIntent } from "@dynatrace-sdk/navigation";
+import { showToast } from "@dynatrace/strato-components-preview/notifications";
 import { Modal } from "@dynatrace/strato-components-preview/overlays";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph, Text } from "@dynatrace/strato-components/typography";
@@ -7,6 +8,7 @@ import { useDqlQuery, type QueryCost } from "../hooks/useDqlQuery";
 import { QueryState } from "./QueryState";
 import { CartItems } from "./CartItems";
 import { orderLogsQuery } from "../queries/orders";
+import { markOrderInvestigated } from "../ingest";
 import type { OrderRecord } from "../utils/orders";
 
 interface LifecycleRow {
@@ -48,6 +50,27 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
   );
   const [expanded, setExpanded] = useState(false);
   const [cartCost, setCartCost] = useState<QueryCost | null>(null);
+  const [investigating, setInvestigating] = useState(false);
+
+  const onInvestigate = async () => {
+    setInvestigating(true);
+    try {
+      await markOrderInvestigated(order.orderId, order.traceId);
+      showToast({
+        title: "Order marked investigated",
+        message: `orderxray.order.investigated written to Grail for #${order.orderId ?? "?"}`,
+        type: "success",
+      });
+    } catch (e) {
+      showToast({
+        title: "Write failed",
+        message: e instanceof Error ? e.message : String(e),
+        type: "critical",
+      });
+    } finally {
+      setInvestigating(false);
+    }
+  };
 
   const openInNotebook = () => {
     sendIntent({
@@ -130,6 +153,14 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
           </button>
           <button type="button" onClick={openInNotebook} className={linkBtn}>
             Open logs ↗
+          </button>
+          <button
+            type="button"
+            onClick={onInvestigate}
+            disabled={investigating}
+            className={linkBtn}
+          >
+            {investigating ? "Writing…" : "Mark investigated ✓"}
           </button>
         </Flex>
 
