@@ -24,6 +24,10 @@ export interface OrderRecord {
   requestId: string | null; // links to order-service logs
   start: string;
   outcome: Outcome;
+  // Business fields, merged from order.attempt bizevents (null until merged).
+  item: string | null;
+  quantity: number | null;
+  total: number | null;
 }
 
 export function toNum(v: unknown): number | null {
@@ -52,6 +56,38 @@ export function parseOrders(rows: RawOrderRow[]): OrderRecord[] {
       requestId: r.requestId ?? null,
       start: String(r.start),
       outcome: outcomeFromStatus(status),
+      item: null,
+      quantity: null,
+      total: null,
+    };
+  });
+}
+
+// Raw row from orderBizQuery() — business fields captured on order.attempt
+// bizevents, keyed by trace_id.
+export interface BizOrderRow {
+  trace_id: string;
+  item: string | null;
+  quantity: number | string | null;
+  total: number | string | null;
+  paymentStatus: string | null;
+  bizOrderId: number | string | null;
+}
+
+// Enrich log-reconstructed orders with bizevent business fields, joined on
+// trace_id. Bizevent values win for item/quantity/total/payment when present.
+export function mergeBizEvents(orders: OrderRecord[], biz: BizOrderRow[]): OrderRecord[] {
+  const byTrace = new Map(biz.map((b) => [b.trace_id, b]));
+  return orders.map((o) => {
+    const b = byTrace.get(o.traceId);
+    if (!b) return o;
+    return {
+      ...o,
+      item: b.item ?? o.item,
+      quantity: toNum(b.quantity) ?? o.quantity,
+      total: toNum(b.total) ?? o.total,
+      payment: b.paymentStatus ?? o.payment,
+      orderId: o.orderId ?? toNum(b.bizOrderId),
     };
   });
 }
@@ -96,6 +132,7 @@ export function matchesOrderFilter(o: OrderRecord, needle: string): boolean {
     o.payment ?? "",
     o.path ?? "",
     o.outcome,
+    o.item ?? "",
   ]
     .join(" ")
     .toLowerCase();
@@ -114,6 +151,7 @@ export interface OrderKpiSummary {
   successRate: number; // percent created
   declineRate: number; // percent of decided payments declined
   p95DurationMs: number;
+  revenue: number; // sum of order.total
 }
 
 export function orderKpis(orders: OrderRecord[]): OrderKpiSummary {
@@ -123,10 +161,12 @@ export function orderKpis(orders: OrderRecord[]): OrderKpiSummary {
     .map((o) => o.durationMs)
     .filter((d): d is number => d !== null)
     .sort((a, b) => a - b);
+  const revenue = orders.reduce((sum, o) => sum + (o.total ?? 0), 0);
   return {
     total,
     successRate: total > 0 ? (created / total) * 100 : 0,
     declineRate: paymentSummary(orders).declineRate,
     p95DurationMs: percentile(durations, 95),
+    revenue,
   };
 }

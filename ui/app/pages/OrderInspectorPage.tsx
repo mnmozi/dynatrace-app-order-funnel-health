@@ -1,13 +1,12 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { showToast } from "@dynatrace/strato-components-preview/notifications";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
-import { useDqlQuery } from "../hooks/useDqlQuery";
 import { QueryState } from "../components/QueryState";
 import { OrderExplorer } from "../components/OrderExplorer";
 import { OrderKpis } from "../components/OrderKpis";
-import { ordersQuery } from "../queries/orders";
-import { parseOrders, isFailure, type RawOrderRow } from "../utils/orders";
+import { useOrders } from "../hooks/useOrders";
+import { isFailure } from "../utils/orders";
 import { useTimeframe } from "../timeframe";
 
 const LIVE_MS = 5000;
@@ -25,11 +24,7 @@ const toggleStyle = (live: boolean): React.CSSProperties => ({
 export const OrderInspectorPage = () => {
   const { tf } = useTimeframe();
   const [live, setLive] = useState(false);
-  const { records, error, isLoading } = useDqlQuery<RawOrderRow>(
-    ordersQuery(tf.clause),
-    live ? LIVE_MS : 0,
-  );
-  const orders = useMemo(() => parseOrders(records), [records]);
+  const { orders, records, error, isLoading } = useOrders(tf.clause, live ? LIVE_MS : 0);
 
   // Toast when a new failed order appears while Live is on.
   const seenFailures = useRef<Set<string>>(new Set());
@@ -55,8 +50,8 @@ export const OrderInspectorPage = () => {
     <Flex flexDirection="column" padding={32} gap={16} data-testid="order-inspector-page">
       <Heading>Order Inspector</Heading>
       <Paragraph>
-        Individual orders reconstructed from api-gateway logs ({tf.label.toLowerCase()}).
-        Click an order — heatmap cell or row — to inspect it.
+        Individual orders — gateway logs enriched with order.attempt bizevent fields
+        (item, total, payment), {tf.label.toLowerCase()}. Click an order to inspect it.
       </Paragraph>
       <button type="button" onClick={() => setLive((l) => !l)} style={toggleStyle(live)}>
         {live ? "● Live (5s) — click to pause" : "○ Go live (5s refresh)"}

@@ -4,6 +4,9 @@ import type { OrderRecord } from "../utils/orders";
 
 const fmtTime = (iso: string) => (iso.length >= 19 ? iso.slice(11, 19) : iso);
 const fmtDuration = (ms: number | null) => (ms === null ? "—" : `${ms} ms`);
+const fmtItem = (r: OrderRecord) =>
+  r.item ? `${r.item}${r.quantity ? ` ×${r.quantity}` : ""}` : "—";
+const fmtTotal = (t: number | null) => (t === null ? "—" : `$${t.toFixed(2)}`);
 
 const columns = [
   { id: "time", header: "Time", accessor: (r: OrderRecord) => fmtTime(r.start) },
@@ -12,7 +15,8 @@ const columns = [
     header: "Order",
     accessor: (r: OrderRecord) => (r.orderId === null ? "—" : String(r.orderId)),
   },
-  { id: "path", header: "Route", accessor: (r: OrderRecord) => r.path ?? "—" },
+  { id: "item", header: "Item", accessor: fmtItem },
+  { id: "total", header: "Total", accessor: (r: OrderRecord) => fmtTotal(r.total) },
   {
     id: "status",
     header: "Status",

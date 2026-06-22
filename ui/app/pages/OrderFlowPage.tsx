@@ -1,17 +1,14 @@
-import React, { useMemo } from "react";
+import React from "react";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
-import { useDqlQuery } from "../hooks/useDqlQuery";
 import { QueryState } from "../components/QueryState";
 import { OrderFlow } from "../components/OrderFlow";
-import { ordersQuery } from "../queries/orders";
-import { parseOrders, type RawOrderRow } from "../utils/orders";
+import { useOrders } from "../hooks/useOrders";
 import { useTimeframe } from "../timeframe";
 
 export const OrderFlowPage = () => {
   const { tf } = useTimeframe();
-  const { records, error, isLoading } = useDqlQuery<RawOrderRow>(ordersQuery(tf.clause));
-  const orders = useMemo(() => parseOrders(records), [records]);
+  const { orders, records, error, isLoading } = useOrders(tf.clause);
 
   return (
     <Flex flexDirection="column" padding={32} gap={16} data-testid="order-flow-page">

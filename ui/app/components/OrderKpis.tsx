@@ -1,8 +1,7 @@
 import React from "react";
 import { orderKpis, type OrderRecord } from "../utils/orders";
 
-// Demo: styled entirely with Tailwind utility classes (arbitrary colors keep the
-// app's dark palette). Strato components elsewhere are untouched.
+// Styled with Tailwind utility classes; Strato components elsewhere untouched.
 const Card = ({
   label,
   value,
@@ -27,6 +26,11 @@ export const OrderKpis = ({ orders }: { orders: OrderRecord[] }) => {
         label="Success rate"
         value={`${k.successRate.toFixed(1)}%`}
         accentClass={k.successRate >= 95 ? "text-[#2d7d46]" : "text-[#c4314b]"}
+      />
+      <Card
+        label="Revenue"
+        value={`$${k.revenue.toFixed(2)}`}
+        accentClass="text-[#5edc8a]"
       />
       <Card
         label="Decline rate"

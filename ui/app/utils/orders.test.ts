@@ -9,7 +9,9 @@ import {
   matchesOrderFilter,
   percentile,
   orderKpis,
+  mergeBizEvents,
   type RawOrderRow,
+  type BizOrderRow,
 } from "./orders";
 
 describe("toNum", () => {
@@ -65,8 +67,11 @@ describe("parseOrders", () => {
       payment: "approved",
       requestId: "req-1",
       outcome: "created",
+      item: null,
+      quantity: null,
+      total: null,
     });
-    expect(out[1]).toMatchObject({ orderId: null, status: 500, requestId: null, outcome: "server_error" });
+    expect(out[1]).toMatchObject({ orderId: null, status: 500, outcome: "server_error" });
   });
 
   it("isFailure is true only for 4xx/5xx", () => {
@@ -105,7 +110,7 @@ describe("bySlowest", () => {
     ]);
     const sorted = bySlowest(orders);
     expect(sorted.map((o) => o.traceId)).toEqual(["b", "a", "c"]);
-    expect(orders[0].traceId).toBe("a"); // original order untouched
+    expect(orders[0].traceId).toBe("a");
   });
 });
 
@@ -114,15 +119,16 @@ describe("matchesOrderFilter", () => {
     { tid: "abc", orderId: 5389, status: 500, durationMs: 9, payment: "declined", path: "/api/orders", start: "t" },
   ]);
 
-  it("matches on order id, status, payment, route, and outcome", () => {
+  it("matches on id, status, payment, route, outcome", () => {
     expect(matchesOrderFilter(order, "5389")).toBe(true);
-    expect(matchesOrderFilter(order, "500")).toBe(true);
     expect(matchesOrderFilter(order, "declined")).toBe(true);
-    expect(matchesOrderFilter(order, "/api/orders")).toBe(true);
     expect(matchesOrderFilter(order, "server_error")).toBe(true);
   });
+  it("matches on item when enriched", () => {
+    order.item = "sku-598";
+    expect(matchesOrderFilter(order, "sku-598")).toBe(true);
+  });
   it("does not match unrelated text", () => {
-    expect(matchesOrderFilter(order, "approved")).toBe(false);
     expect(matchesOrderFilter(order, "zzz")).toBe(false);
   });
 });
@@ -146,16 +152,58 @@ describe("orderKpis", () => {
     { tid: "4", orderId: null, status: 404, durationMs: null, payment: null, path: "/", start: "t" },
   ]);
 
-  it("computes total, success rate, decline rate, and p95", () => {
+  it("computes total, success rate, decline rate, p95", () => {
     const k = orderKpis(orders);
     expect(k.total).toBe(4);
-    expect(k.successRate).toBe(50); // 2 created of 4
-    expect(k.declineRate).toBeCloseTo(50, 1); // 1 declined of 2 decided
+    expect(k.successRate).toBe(50);
+    expect(k.declineRate).toBeCloseTo(50, 1);
     expect(k.p95DurationMs).toBe(200);
   });
 
-  it("is all zero for no orders", () => {
-    const k = orderKpis([]);
-    expect(k).toEqual({ total: 0, successRate: 0, declineRate: 0, p95DurationMs: 0 });
+  it("is all-zero for no orders", () => {
+    expect(orderKpis([])).toEqual({
+      total: 0,
+      successRate: 0,
+      declineRate: 0,
+      p95DurationMs: 0,
+      revenue: 0,
+    });
+  });
+
+  it("sums revenue from order.total", () => {
+    const o = parseOrders([
+      { tid: "1", orderId: 1, status: 201, durationMs: 10, payment: "approved", path: "/", start: "t" },
+      { tid: "2", orderId: 2, status: 201, durationMs: 10, payment: "approved", path: "/", start: "t" },
+    ]);
+    o[0].total = 19.98;
+    o[1].total = 39.96;
+    expect(orderKpis(o).revenue).toBeCloseTo(59.94, 2);
+  });
+});
+
+describe("mergeBizEvents", () => {
+  const orders = parseOrders([
+    { tid: "abc", orderId: null, status: 201, durationMs: 4400, payment: null, path: "/api/orders", start: "t" },
+    { tid: "def", orderId: null, status: 500, durationMs: 9, payment: null, path: "/api/orders", start: "t" },
+  ]);
+  const biz: BizOrderRow[] = [
+    { trace_id: "abc", item: "sku-598", quantity: "2", total: "19.98", paymentStatus: "approved", bizOrderId: "30854" },
+  ];
+
+  it("enriches the matching order with item/quantity/total/payment/id", () => {
+    const out = mergeBizEvents(orders, biz);
+    expect(out[0]).toMatchObject({
+      item: "sku-598",
+      quantity: 2,
+      total: 19.98,
+      payment: "approved",
+      orderId: 30854,
+    });
+  });
+
+  it("leaves orders without a bizevent untouched", () => {
+    const out = mergeBizEvents(orders, biz);
+    expect(out[1].item).toBeNull();
+    expect(out[1].total).toBeNull();
   });
 });

@@ -3,10 +3,11 @@ import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
 import { DataTable } from "@dynatrace/strato-components-preview/tables";
 import { useDqlQuery } from "../hooks/useDqlQuery";
+import { useOrders } from "../hooks/useOrders";
 import { QueryState } from "../components/QueryState";
 import { OrderExplorer } from "../components/OrderExplorer";
-import { ordersQuery, errorReasonsQuery } from "../queries/orders";
-import { parseOrders, isFailure, type RawOrderRow } from "../utils/orders";
+import { errorReasonsQuery } from "../queries/orders";
+import { isFailure } from "../utils/orders";
 import { useTimeframe } from "../timeframe";
 
 interface ReasonRow {
@@ -29,13 +30,10 @@ const reasonColumns = [
 
 export const FailureTriagePage = () => {
   const { tf } = useTimeframe();
-  const ordersQ = useDqlQuery<RawOrderRow>(ordersQuery(tf.clause));
+  const { orders, records, error, isLoading } = useOrders(tf.clause);
   const reasonsQ = useDqlQuery<ReasonRow>(errorReasonsQuery(tf.clause));
 
-  const failed = useMemo(
-    () => parseOrders(ordersQ.records).filter(isFailure),
-    [ordersQ.records],
-  );
+  const failed = useMemo(() => orders.filter(isFailure), [orders]);
   const reasons = useMemo<ReasonDisplay[]>(
     () =>
       reasonsQ.records.map((r) => ({
@@ -72,9 +70,9 @@ export const FailureTriagePage = () => {
       <Flex flexDirection="column" gap={8}>
         <Heading level={3}>Failed orders</Heading>
         <QueryState
-          isLoading={ordersQ.isLoading}
-          error={ordersQ.error}
-          records={ordersQ.records}
+          isLoading={isLoading}
+          error={error}
+          records={records}
           emptyMessage="No orders in this window."
         >
           {failed.length ? (

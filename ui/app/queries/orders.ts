@@ -1,12 +1,9 @@
 // Core data for all four tabs: per-order records reconstructed from the
-// structured api-gateway JSON logs (one row per request trace). Validated live.
-// The list/error queries take a full DQL timeframe clause from the Timeframe
-// selector (e.g. `from:now()-1h` or `from:"…", to:"…"`).
+// structured api-gateway JSON logs, enriched with business fields from
+// order.attempt bizevents. Both take a DQL timeframe clause (e.g. `from:now()-1h`).
 
-// One row per order: orderId, HTTP status, duration_ms, paymentStatus, path,
-// and request_id (the key that links to order-service logs). These fields live
-// across several log lines of the same trace, so we take the non-null value of
-// each per trace_id.
+// One row per order from the gateway logs (orderId, status, duration, payment,
+// path, request_id), reconstructed per trace_id.
 export function ordersQuery(clause: string): string {
   return `fetch logs, ${clause}
 | filter k8s.container.name == "api-gateway" and startsWith(content, "{")
@@ -16,6 +13,16 @@ export function ordersQuery(clause: string): string {
 | summarize orderId = max(toLong(oid)), status = max(toLong(st)), durationMs = max(toLong(dur)), payment = max(pay), path = max(pth), requestId = max(rid), start = min(timestamp), by:{tid}
 | sort start desc
 | limit 200`;
+}
+
+// Business fields captured on order.attempt bizevents (item/quantity from the
+// request body, total/payment_status/id from the response body), keyed by
+// trace_id — merged into the log orders client-side.
+export function orderBizQuery(clause: string): string {
+  return `fetch bizevents, ${clause}
+| filter event.type == "order.attempt"
+| fields trace_id, item = \`order.item\`, quantity = \`order.quantity\`, total = \`order.total\`, paymentStatus = \`order.payment_status\`, bizOrderId = \`order.id\`
+| limit 500`;
 }
 
 // The structured lifecycle (received → created → paid → completed) for one order.
@@ -29,20 +36,6 @@ export function orderLogsQuery(traceId: string): string {
 | fields timestamp, event, msg, status
 | sort timestamp asc
 | limit 50`;
-}
-
-// Order-service detail for one request_id — joins the gateway order to the
-// service that saw the body. For 422s this carries the attempted SKU.
-export function orderItemsQuery(requestId: string): string {
-  const safe = requestId.replace(/[^a-zA-Z0-9-]/g, "");
-  return `fetch logs, from:now()-3h
-| filter k8s.container.name == "order-service" and contains(content, "${safe}")
-| parse content, "JSON:o"
-| fieldsAdd rid = o[request_id], sku = o[body][sku], orderId = o[msg][order_id], event = o[event]
-| filter rid == "${safe}"
-| fields timestamp, event, sku, orderId
-| sort timestamp asc
-| limit 10`;
 }
 
 // Root-cause reasons mined from ERROR logs across the app services.

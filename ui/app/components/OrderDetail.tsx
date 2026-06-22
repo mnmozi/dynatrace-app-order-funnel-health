@@ -5,7 +5,6 @@ import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph, Text } from "@dynatrace/strato-components/typography";
 import { useDqlQuery } from "../hooks/useDqlQuery";
 import { QueryState } from "./QueryState";
-import { OrderItems } from "./OrderItems";
 import { orderLogsQuery } from "../queries/orders";
 import type { OrderRecord } from "../utils/orders";
 
@@ -39,7 +38,6 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
   const { records, error, isLoading } = useDqlQuery<LifecycleRow>(
     orderLogsQuery(order.traceId),
   );
-  const [showItems, setShowItems] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
   const openInNotebook = () => {
@@ -72,13 +70,20 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
   );
 
   return (
-    <div
-      data-testid="order-detail"
-      className="rounded-lg border border-[#3a4254] p-4"
-    >
+    <div data-testid="order-detail" className="rounded-lg border border-[#3a4254] p-4">
       <Flex flexDirection="column" gap={12}>
         <Heading level={4}>Order {order.orderId ?? "(no id)"}</Heading>
         <Flex flexDirection="column" gap={4}>
+          <Row label="Item">
+            <Text>
+              {order.item
+                ? `${order.item}${order.quantity ? ` × ${order.quantity}` : ""}`
+                : "—"}
+            </Text>
+          </Row>
+          <Row label="Total">
+            <Text>{order.total === null ? "—" : `$${order.total.toFixed(2)}`}</Text>
+          </Row>
           <Row label="Status">
             <Text style={{ color: statusColor(order) }}>
               {order.status ?? "—"} ({order.outcome})
@@ -101,9 +106,6 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
         </Flex>
 
         <Flex flexDirection="row" gap={8}>
-          <button type="button" onClick={() => setShowItems((s) => !s)} className={linkBtn}>
-            {showItems ? "Hide items" : "Show items"}
-          </button>
           <button type="button" onClick={() => setExpanded(true)} className={linkBtn}>
             Expand ⤢
           </button>
@@ -111,13 +113,6 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
             Open logs ↗
           </button>
         </Flex>
-
-        {showItems &&
-          (order.requestId ? (
-            <OrderItems requestId={order.requestId} />
-          ) : (
-            <Paragraph>No request id captured for this order.</Paragraph>
-          ))}
 
         <Heading level={6}>Lifecycle</Heading>
         {lifecycle}
@@ -132,6 +127,7 @@ export const OrderDetail = ({ order }: { order: OrderRecord }) => {
         <Flex flexDirection="column" gap={8}>
           <Paragraph>
             Trace {order.traceId} · {order.outcome} ·{" "}
+            {order.total === null ? "" : `$${order.total.toFixed(2)} · `}
             {order.durationMs === null ? "—" : `${order.durationMs} ms`}
           </Paragraph>
           {lifecycle}
