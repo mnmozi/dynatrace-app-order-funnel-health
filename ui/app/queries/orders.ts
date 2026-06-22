@@ -109,6 +109,31 @@ export function investigatedQuery(clause: string): string {
 | limit 2000`;
 }
 
+// Decline drill-down: the order's gateway lifecycle (by order id), incl. the
+// "Payment processed [declined]" line.
+export function declineOrderLogsQuery(orderId: number): string {
+  return `fetch logs, from:now()-6h
+| filter k8s.container.name == "api-gateway" and startsWith(content, "{") and contains(content, "${orderId}")
+| parse content, "JSON:o"
+| filter toLong(o[paymentOrderId]) == ${orderId}
+| fieldsAdd msg = o[msg], pay = o[paymentStatus]
+| fields timestamp, msg, pay
+| sort timestamp asc
+| limit 30`;
+}
+
+// 5xx drill-down: the (sparse) gateway log lines for the failed trace.
+export function trace5xxLogsQuery(traceId: string): string {
+  const safe = traceId.replace(/[^a-f0-9]/gi, "");
+  return `fetch logs, from:now()-6h
+| filter trace_id == "${safe}" and startsWith(content, "{")
+| parse content, "JSON:o"
+| fieldsAdd msg = o[msg], st = o[status], svc = k8s.container.name
+| fields timestamp, svc, msg, st
+| sort timestamp asc
+| limit 30`;
+}
+
 // Remediation queue — 5xx failures from the gateway logs (no order id exists at
 // failure time, so keyed by trace: ref). One row per failed trace.
 export function failuresQueueQuery(clause: string): string {

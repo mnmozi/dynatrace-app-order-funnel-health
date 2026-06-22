@@ -3,6 +3,7 @@ import { showToast } from "@dynatrace/strato-components-preview/notifications";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph, Text } from "@dynatrace/strato-components/typography";
 import { markRemediation } from "../remediation";
+import { RemediationLogs } from "./RemediationLogs";
 import type { QueueItem, RemediationOutcome } from "../utils/remediation";
 
 const linkBtn =
@@ -156,6 +157,8 @@ export const RemediationDetail = ({
           </button>
         </Flex>
         {busy && <Paragraph style={{ color: "#8a96ab", fontSize: 12 }}>Writing…</Paragraph>}
+
+        <RemediationLogs item={item} />
       </Flex>
     </div>
   );
