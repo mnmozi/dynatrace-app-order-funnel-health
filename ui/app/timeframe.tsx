@@ -1,20 +1,22 @@
-import React, { createContext, useContext } from "react";
+import React, { createContext, useContext, useState } from "react";
 
 export interface TimeframeOption {
   label: string;
-  from: string; // DQL expression embedded in the query's `from:` clause
+  // Full DQL timeframe clause, e.g. `from:now()-1h` or
+  // `from:"2026-06-15T00:00:00Z", to:"2026-06-20T23:59:59Z"`.
+  clause: string;
 }
 
-export const TIMEFRAMES: TimeframeOption[] = [
-  { label: "Last 15 minutes", from: "now()-15m" },
-  { label: "Last 1 hour", from: "now()-1h" },
-  { label: "Last 3 hours", from: "now()-3h" },
-  { label: "Last 6 hours", from: "now()-6h" },
-  { label: "Last 12 hours", from: "now()-12h" },
-  { label: "Last 24 hours", from: "now()-24h" },
+export const PRESETS: TimeframeOption[] = [
+  { label: "Last 15 minutes", clause: "from:now()-15m" },
+  { label: "Last 1 hour", clause: "from:now()-1h" },
+  { label: "Last 3 hours", clause: "from:now()-3h" },
+  { label: "Last 6 hours", clause: "from:now()-6h" },
+  { label: "Last 12 hours", clause: "from:now()-12h" },
+  { label: "Last 24 hours", clause: "from:now()-24h" },
 ];
 
-export const DEFAULT_TIMEFRAME = TIMEFRAMES[1]; // Last 1 hour
+export const DEFAULT_TIMEFRAME = PRESETS[1]; // Last 1 hour
 
 interface TimeframeCtx {
   tf: TimeframeOption;
@@ -28,6 +30,16 @@ export const TimeframeContext = createContext<TimeframeCtx>({
 
 export const useTimeframe = (): TimeframeCtx => useContext(TimeframeContext);
 
+// Build a custom absolute-range timeframe from two YYYY-MM-DD dates (inclusive).
+export function customTimeframe(fromDate: string, toDate: string): TimeframeOption {
+  return {
+    label: `${fromDate} → ${toDate}`,
+    clause: `from:"${fromDate}T00:00:00Z", to:"${toDate}T23:59:59Z"`,
+  };
+}
+
+const CUSTOM = "__custom__";
+
 const selectStyle: React.CSSProperties = {
   background: "#1a2233",
   color: "#cdd7ea",
@@ -37,25 +49,77 @@ const selectStyle: React.CSSProperties = {
   cursor: "pointer",
 };
 
+const dateStyle: React.CSSProperties = { ...selectStyle, cursor: "text" };
+
 export const TimeframeSelect = () => {
   const { tf, setTf } = useTimeframe();
+  const [mode, setMode] = useState<"preset" | "custom">("preset");
+  const [presetLabel, setPresetLabel] = useState(DEFAULT_TIMEFRAME.label);
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
+
+  const applyCustom = (f: string, t: string) => {
+    if (f && t && f <= t) setTf(customTimeframe(f, t));
+  };
+
+  const onSelectChange = (val: string) => {
+    if (val === CUSTOM) {
+      setMode("custom");
+      applyCustom(fromDate, toDate);
+    } else {
+      setMode("preset");
+      setPresetLabel(val);
+      const p = PRESETS.find((x) => x.label === val);
+      if (p) setTf(p);
+    }
+  };
+
+  const invalid = mode === "custom" && fromDate && toDate && fromDate > toDate;
+
   return (
-    <div style={{ display: "flex", gap: 8, alignItems: "center" }} data-testid="timeframe-select">
+    <div
+      style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}
+      data-testid="timeframe-select"
+    >
       <span style={{ color: "#8a96ab", fontSize: 13 }}>Timeframe</span>
       <select
-        value={tf.label}
-        onChange={(e) => {
-          const next = TIMEFRAMES.find((t) => t.label === e.target.value);
-          if (next) setTf(next);
-        }}
+        value={mode === "custom" ? CUSTOM : presetLabel}
+        onChange={(e) => onSelectChange(e.target.value)}
         style={selectStyle}
       >
-        {TIMEFRAMES.map((t) => (
+        {PRESETS.map((t) => (
           <option key={t.label} value={t.label}>
             {t.label}
           </option>
         ))}
+        <option value={CUSTOM}>Custom range…</option>
       </select>
+      {mode === "custom" && (
+        <>
+          <input
+            type="date"
+            value={fromDate}
+            max={toDate || undefined}
+            onChange={(e) => {
+              setFromDate(e.target.value);
+              applyCustom(e.target.value, toDate);
+            }}
+            style={dateStyle}
+          />
+          <span style={{ color: "#8a96ab" }}>→</span>
+          <input
+            type="date"
+            value={toDate}
+            min={fromDate || undefined}
+            onChange={(e) => {
+              setToDate(e.target.value);
+              applyCustom(fromDate, e.target.value);
+            }}
+            style={dateStyle}
+          />
+          {invalid && <span style={{ color: "#c4314b" }}>from must be ≤ to</span>}
+        </>
+      )}
     </div>
   );
 };

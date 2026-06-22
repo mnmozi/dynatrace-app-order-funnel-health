@@ -10,7 +10,7 @@ import { useTimeframe } from "../timeframe";
 
 export const PaymentOutcomesPage = () => {
   const { tf } = useTimeframe();
-  const { records, error, isLoading } = useDqlQuery<RawOrderRow>(ordersQuery(tf.from));
+  const { records, error, isLoading } = useDqlQuery<RawOrderRow>(ordersQuery(tf.clause));
   const orders = useMemo(() => parseOrders(records), [records]);
   const summary = useMemo(() => paymentSummary(orders), [orders]);
   const declined = useMemo(() => orders.filter((o) => o.payment === "declined"), [orders]);
