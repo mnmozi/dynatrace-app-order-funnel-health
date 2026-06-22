@@ -5,6 +5,7 @@ import { TextInput } from "@dynatrace/strato-components-preview/forms";
 import { OrderTable } from "./OrderTable";
 import { OrderHeatmap } from "./OrderHeatmap";
 import { OrderDetail } from "./OrderDetail";
+import { OrderKpis } from "./OrderKpis";
 import { ordersToCsv } from "../utils/csv";
 import { markInvestigated, matchesOrderFilter, type OrderRecord } from "../utils/orders";
 
@@ -20,7 +21,13 @@ const exportButtonStyle: React.CSSProperties = {
 
 // Heatmap + filterable, exportable table on the left; live detail panel on the
 // right. Selection + text filter are internal, so every tab reuses it.
-export const OrderExplorer = ({ orders }: { orders: OrderRecord[] }) => {
+export const OrderExplorer = ({
+  orders,
+  showKpis = true,
+}: {
+  orders: OrderRecord[];
+  showKpis?: boolean;
+}) => {
   const [selected, setSelected] = useState<OrderRecord | null>(null);
   const [query, setQuery] = useState("");
   // Orders just marked this session — overlays the Grail read-back so the table
@@ -60,6 +67,7 @@ export const OrderExplorer = ({ orders }: { orders: OrderRecord[] }) => {
     <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <Flex flexDirection="column" gap={8}>
+          {showKpis && <OrderKpis orders={filtered} />}
           <OrderHeatmap orders={filtered} onSelect={setSelected} />
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <div style={{ flex: 1 }}>

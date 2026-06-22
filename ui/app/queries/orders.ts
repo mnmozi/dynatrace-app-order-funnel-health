@@ -35,6 +35,16 @@ export function paymentBizQuery(clause: string): string {
 | fields orderIdReq = \`payment.order_id_req\`, amount = \`payment.amount\`, paymentId = \`payment.id\`, status = \`payment.status\``;
 }
 
+// True-window aggregates (NOT the 200-row table sample): order volume, revenue,
+// and declines per time bucket, computed server-side. Reflects the WHOLE window.
+export function trendQuery(clause: string, bin: string): string {
+  return `fetch bizevents, ${clause}
+| filter event.type == "payment.attempt"
+| summarize orders = count(), revenue = round(sum(toDouble(\`payment.amount\`)), decimals: 2), declined = countIf(\`payment.status\` == "declined"), by:{ t = bin(timestamp, ${bin}) }
+| sort t asc
+| limit 300`;
+}
+
 // Order ids the app has marked investigated (written back to Grail via the
 // ingest-investigation app function). Used to highlight those rows.
 export function investigatedQuery(clause: string): string {

@@ -4,7 +4,6 @@ import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph } from "@dynatrace/strato-components/typography";
 import { QueryState } from "../components/QueryState";
 import { OrderExplorer } from "../components/OrderExplorer";
-import { OrderKpis } from "../components/OrderKpis";
 import { useOrders } from "../hooks/useOrders";
 import { isFailure } from "../utils/orders";
 import { useTimeframe } from "../timeframe";
@@ -62,7 +61,6 @@ export const OrderInspectorPage = () => {
         records={records}
         emptyMessage="No orders in this window."
       >
-        <OrderKpis orders={orders} />
         <OrderExplorer orders={orders} />
       </QueryState>
     </Flex>

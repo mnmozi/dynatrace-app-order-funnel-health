@@ -22,6 +22,9 @@ export const Header = () => {
         <AppHeader.NavItem as={Link} to="/flow">
           Flow
         </AppHeader.NavItem>
+        <AppHeader.NavItem as={Link} to="/trends">
+          Trends
+        </AppHeader.NavItem>
       </AppHeader.NavItems>
     </AppHeader>
   );

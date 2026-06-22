@@ -10,8 +10,11 @@ import { useTimeframe } from "../timeframe";
 export const PaymentOutcomesPage = () => {
   const { tf } = useTimeframe();
   const { orders, records, error, isLoading } = useOrders(tf.clause);
-  const summary = useMemo(() => paymentSummary(orders), [orders]);
-  const declined = useMemo(() => orders.filter((o) => o.payment === "declined"), [orders]);
+  const withPayment = useMemo(
+    () => orders.filter((o) => o.payment === "approved" || o.payment === "declined"),
+    [orders],
+  );
+  const summary = useMemo(() => paymentSummary(withPayment), [withPayment]);
 
   return (
     <Flex flexDirection="column" padding={32} gap={16} data-testid="payment-outcomes-page">
@@ -25,13 +28,13 @@ export const PaymentOutcomesPage = () => {
       >
         <Paragraph data-testid="payment-summary">
           Approved: {summary.approved} · Declined: {summary.declined} · Decline rate:{" "}
-          {summary.declineRate.toFixed(1)}%
+          {summary.declineRate.toFixed(1)}% &nbsp;·&nbsp; type “declined” in the filter to isolate
+          failures.
         </Paragraph>
-        <Heading level={3}>Declined orders</Heading>
-        {declined.length ? (
-          <OrderExplorer orders={declined} />
+        {withPayment.length ? (
+          <OrderExplorer orders={withPayment} />
         ) : (
-          <Paragraph>No declined payments in this window.</Paragraph>
+          <Paragraph>No orders with a payment outcome in this window.</Paragraph>
         )}
       </QueryState>
     </Flex>
