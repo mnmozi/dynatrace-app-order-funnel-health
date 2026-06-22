@@ -5,10 +5,21 @@ import { TextInput } from "@dynatrace/strato-components-preview/forms";
 import { OrderTable } from "./OrderTable";
 import { OrderHeatmap } from "./OrderHeatmap";
 import { OrderDetail } from "./OrderDetail";
+import { ordersToCsv } from "../utils/csv";
 import { matchesOrderFilter, type OrderRecord } from "../utils/orders";
 
-// Heatmap + filterable table on the left, live detail panel on the right.
-// Selection + text filter are internal, so every tab gets the same explorer.
+const exportButtonStyle: React.CSSProperties = {
+  cursor: "pointer",
+  background: "#1a2233",
+  color: "#9bb4ff",
+  border: "1px solid #3a4254",
+  borderRadius: 6,
+  padding: "6px 12px",
+  whiteSpace: "nowrap",
+};
+
+// Heatmap + filterable, exportable table on the left; live detail panel on the
+// right. Selection + text filter are internal, so every tab reuses it.
 export const OrderExplorer = ({ orders }: { orders: OrderRecord[] }) => {
   const [selected, setSelected] = useState<OrderRecord | null>(null);
   const [query, setQuery] = useState("");
@@ -25,16 +36,35 @@ export const OrderExplorer = ({ orders }: { orders: OrderRecord[] }) => {
     }
   };
 
+  const downloadCsv = () => {
+    const blob = new Blob([ordersToCsv(filtered)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "orders.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div style={{ display: "flex", gap: 16, alignItems: "flex-start" }}>
       <div style={{ flex: 1, minWidth: 0 }}>
         <Flex flexDirection="column" gap={8}>
           <OrderHeatmap orders={filtered} onSelect={setSelected} />
-          <TextInput
-            placeholder="Filter by order id, status, payment, route…"
-            value={query}
-            onChange={handleChange}
-          />
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <div style={{ flex: 1 }}>
+              <TextInput
+                placeholder="Filter by order id, status, payment, route…"
+                value={query}
+                onChange={handleChange}
+              />
+            </div>
+            <button type="button" onClick={downloadCsv} style={exportButtonStyle}>
+              Export CSV
+            </button>
+          </div>
           <OrderTable orders={filtered} onSelect={setSelected} />
         </Flex>
       </div>

@@ -3,12 +3,14 @@
   "environmentUrl": "https://asn8731h.sprint.apps.dynatracelabs.com",
   "app": {
     "name": "Order X-Ray",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "description": "Per-order inspection mined from api-gateway logs for saas-demo-eks.",
     "id": "my.order.funnel.health",
     "scopes": [
       { "name": "storage:logs:read", "comment": "all four tabs mine api-gateway / service logs" },
-      { "name": "storage:buckets:read", "comment": "grail bucket access" }
+      { "name": "storage:buckets:read", "comment": "grail bucket access" },
+      { "name": "state:app-states:read", "comment": "per-user preferences / onboarding" },
+      { "name": "state:app-states:write", "comment": "per-user preferences / onboarding" }
     ]
   }
 }
