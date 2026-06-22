@@ -7,6 +7,7 @@ export interface Prefs {
   operator?: string;
   slaPct?: number;
   slaWindowMin?: number;
+  dduPerGb?: number;
 }
 
 // Per-user preferences persisted via the app-state service. Degrades gracefully

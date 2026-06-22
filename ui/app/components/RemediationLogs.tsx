@@ -12,8 +12,17 @@ import type { QueueItem } from "../utils/remediation";
 
 const time = (iso: string): string => (iso.length >= 19 ? iso.slice(11, 19) : iso);
 
+export const fmtBytes = (n: number): string =>
+  n >= 1048576
+    ? `${(n / 1048576).toFixed(1)} MB`
+    : n >= 1024
+      ? `${(n / 1024).toFixed(1)} KB`
+      : `${n} B`;
+
+const costStyle: React.CSSProperties = { color: "#8a96ab", fontSize: 11 };
+
 const DeclineLogs = ({ orderId }: { orderId: number }) => {
-  const { records, error, isLoading } = useDqlQuery<{
+  const { records, error, isLoading, cost } = useDqlQuery<{
     timestamp: string;
     msg: string | null;
     pay: string | null;
@@ -36,6 +45,10 @@ const DeclineLogs = ({ orderId }: { orderId: number }) => {
           ))}
         </Flex>
       </QueryState>
+      <Paragraph style={costStyle}>
+        Grail cost: {fmtBytes(cost.scannedBytes)} · {cost.scannedRecords.toLocaleString()} records
+        scanned
+      </Paragraph>
     </Flex>
   );
 };
@@ -91,6 +104,12 @@ const FailureLogs = ({ traceId }: { traceId: string }) => {
           </Flex>
         </QueryState>
       </Flex>
+      <Paragraph style={costStyle}>
+        Grail cost:{" "}
+        {fmtBytes(trace.cost.scannedBytes + causes.cost.scannedBytes)} ·{" "}
+        {(trace.cost.scannedRecords + causes.cost.scannedRecords).toLocaleString()} records scanned
+        (2 queries)
+      </Paragraph>
     </Flex>
   );
 };

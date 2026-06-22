@@ -20,6 +20,7 @@ import { TrendsPage } from "./pages/TrendsPage";
 import { TopItemsPage } from "./pages/TopItemsPage";
 import { CustomersPage } from "./pages/CustomersPage";
 import { RemediationPage } from "./pages/RemediationPage";
+import { CostPage } from "./pages/CostPage";
 import { StarterPage } from "./pages/StarterPage";
 
 export const App = () => {
@@ -45,6 +46,7 @@ export const App = () => {
             <Route path="/items" element={<TopItemsPage />} />
             <Route path="/customers" element={<CustomersPage />} />
             <Route path="/remediation" element={<RemediationPage />} />
+            <Route path="/cost" element={<CostPage />} />
             <Route path="/starter" element={<StarterPage />} />
           </Routes>
         </Page.Main>
