@@ -38,8 +38,6 @@ export function customTimeframe(fromDate: string, toDate: string): TimeframeOpti
   };
 }
 
-const CUSTOM = "__custom__";
-
 const selectStyle: React.CSSProperties = {
   background: "#1a2233",
   color: "#cdd7ea",
@@ -51,8 +49,17 @@ const selectStyle: React.CSSProperties = {
 
 const dateStyle: React.CSSProperties = { ...selectStyle, cursor: "text" };
 
+const customBtnStyle = (active: boolean): React.CSSProperties => ({
+  cursor: "pointer",
+  borderRadius: 6,
+  padding: "5px 10px",
+  border: `1px solid ${active ? "#5b76b8" : "#3a4254"}`,
+  background: active ? "#22325a" : "#1a2233",
+  color: active ? "#cdd9ff" : "#9bb4ff",
+});
+
 export const TimeframeSelect = () => {
-  const { tf, setTf } = useTimeframe();
+  const { setTf } = useTimeframe();
   const [mode, setMode] = useState<"preset" | "custom">("preset");
   const [presetLabel, setPresetLabel] = useState(DEFAULT_TIMEFRAME.label);
   const [fromDate, setFromDate] = useState("");
@@ -62,15 +69,19 @@ export const TimeframeSelect = () => {
     if (f && t && f <= t) setTf(customTimeframe(f, t));
   };
 
-  const onSelectChange = (val: string) => {
-    if (val === CUSTOM) {
+  const selectPreset = (label: string) => {
+    setMode("preset");
+    setPresetLabel(label);
+    const p = PRESETS.find((x) => x.label === label);
+    if (p) setTf(p);
+  };
+
+  const toggleCustom = () => {
+    if (mode === "custom") {
+      selectPreset(presetLabel); // back to the chosen preset
+    } else {
       setMode("custom");
       applyCustom(fromDate, toDate);
-    } else {
-      setMode("preset");
-      setPresetLabel(val);
-      const p = PRESETS.find((x) => x.label === val);
-      if (p) setTf(p);
     }
   };
 
@@ -83,17 +94,22 @@ export const TimeframeSelect = () => {
     >
       <span style={{ color: "#8a96ab", fontSize: 13 }}>Timeframe</span>
       <select
-        value={mode === "custom" ? CUSTOM : presetLabel}
-        onChange={(e) => onSelectChange(e.target.value)}
-        style={selectStyle}
+        value={presetLabel}
+        onChange={(e) => selectPreset(e.target.value)}
+        disabled={mode === "custom"}
+        style={{ ...selectStyle, opacity: mode === "custom" ? 0.5 : 1 }}
       >
         {PRESETS.map((t) => (
           <option key={t.label} value={t.label}>
             {t.label}
           </option>
         ))}
-        <option value={CUSTOM}>Custom range…</option>
       </select>
+
+      <button type="button" onClick={toggleCustom} style={customBtnStyle(mode === "custom")}>
+        {mode === "custom" ? "✕ Custom range" : "📅 Custom range"}
+      </button>
+
       {mode === "custom" && (
         <>
           <input
