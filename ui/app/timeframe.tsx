@@ -30,11 +30,14 @@ export const TimeframeContext = createContext<TimeframeCtx>({
 
 export const useTimeframe = (): TimeframeCtx => useContext(TimeframeContext);
 
-// Build a custom absolute-range timeframe from two YYYY-MM-DD dates (inclusive).
-export function customTimeframe(fromDate: string, toDate: string): TimeframeOption {
+// Build a custom absolute-range timeframe from two datetime-local strings
+// ("YYYY-MM-DDTHH:MM", treated as UTC). Falls back to whole-day if only a date.
+export function customTimeframe(from: string, to: string): TimeframeOption {
+  const iso = (v: string, end: boolean): string =>
+    v.includes("T") ? `${v}:00Z` : `${v}T${end ? "23:59:59" : "00:00:00"}Z`;
   return {
-    label: `${fromDate} → ${toDate}`,
-    clause: `from:"${fromDate}T00:00:00Z", to:"${toDate}T23:59:59Z"`,
+    label: `${from.replace("T", " ")} → ${to.replace("T", " ")}`,
+    clause: `from:"${iso(from, false)}", to:"${iso(to, true)}"`,
   };
 }
 
@@ -113,7 +116,7 @@ export const TimeframeSelect = () => {
       {mode === "custom" && (
         <>
           <input
-            type="date"
+            type="datetime-local"
             value={fromDate}
             max={toDate || undefined}
             onChange={(e) => {
@@ -124,7 +127,7 @@ export const TimeframeSelect = () => {
           />
           <span style={{ color: "#8a96ab" }}>→</span>
           <input
-            type="date"
+            type="datetime-local"
             value={toDate}
             min={fromDate || undefined}
             onChange={(e) => {
@@ -133,6 +136,7 @@ export const TimeframeSelect = () => {
             }}
             style={dateStyle}
           />
+          <span style={{ color: "#8a96ab", fontSize: 11 }}>UTC</span>
           {invalid && <span style={{ color: "#c4314b" }}>from must be ≤ to</span>}
         </>
       )}
