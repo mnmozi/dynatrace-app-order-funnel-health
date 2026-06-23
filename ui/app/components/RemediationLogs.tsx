@@ -21,12 +21,12 @@ export const fmtBytes = (n: number): string =>
 
 const costStyle: React.CSSProperties = { color: "#8a96ab", fontSize: 11 };
 
-const DeclineLogs = ({ orderId }: { orderId: number }) => {
+const DeclineLogs = ({ orderId, around }: { orderId: number; around: string }) => {
   const { records, error, isLoading, cost } = useDqlQuery<{
     timestamp: string;
     msg: string | null;
     pay: string | null;
-  }>(declineOrderLogsQuery(orderId));
+  }>(declineOrderLogsQuery(orderId, around));
   return (
     <Flex flexDirection="column" gap={4}>
       <Heading level={6}>Order log ({records.length})</Heading>
@@ -53,13 +53,13 @@ const DeclineLogs = ({ orderId }: { orderId: number }) => {
   );
 };
 
-const FailureLogs = ({ traceId }: { traceId: string }) => {
+const FailureLogs = ({ traceId, around }: { traceId: string; around: string }) => {
   const trace = useDqlQuery<{
     timestamp: string;
     svc: string;
     msg: string | null;
     st: number | string | null;
-  }>(trace5xxLogsQuery(traceId));
+  }>(trace5xxLogsQuery(traceId, around));
   const causes = useDqlQuery<{ "k8s.container.name": string; reason: string; cnt: number | string }>(
     errorReasonsQuery("from:now()-30m"),
   );
@@ -118,7 +118,7 @@ const FailureLogs = ({ traceId }: { traceId: string }) => {
 // declines (by order id), the sparse trace line + aggregate likely-causes for 5xx.
 export const RemediationLogs = ({ item }: { item: QueueItem }) => {
   if (item.reason === "declined" && item.orderId !== null) {
-    return <DeclineLogs orderId={item.orderId} />;
+    return <DeclineLogs orderId={item.orderId} around={item.failureTime} />;
   }
-  return <FailureLogs traceId={item.traceId} />;
+  return <FailureLogs traceId={item.traceId} around={item.failureTime} />;
 };

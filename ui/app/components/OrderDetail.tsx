@@ -52,7 +52,7 @@ export const OrderDetail = ({
   onInvestigated?: (orderId: number) => void;
 }) => {
   const { records, error, isLoading, cost } = useDqlQuery<LifecycleRow>(
-    orderLogsQuery(order.traceId),
+    orderLogsQuery(order.traceId, order.start),
   );
   const [expanded, setExpanded] = useState(false);
   const [cartCost, setCartCost] = useState<QueryCost | null>(null);
@@ -181,7 +181,9 @@ export const OrderDetail = ({
           </button>
         </Flex>
 
-        {order.cartId && <CartItems cartId={order.cartId} onCost={setCartCost} />}
+        {order.cartId && (
+          <CartItems cartId={order.cartId} around={order.start} onCost={setCartCost} />
+        )}
 
         <Heading level={6}>Lifecycle</Heading>
         {lifecycle}

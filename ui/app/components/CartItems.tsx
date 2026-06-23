@@ -18,13 +18,15 @@ interface CartLine {
 // Reports its Grail scan cost up via onCost.
 export const CartItems = ({
   cartId,
+  around,
   onCost,
 }: {
   cartId: string;
+  around: string;
   onCost?: (cost: QueryCost) => void;
 }) => {
   const { records, error, isLoading, cost } = useDqlQuery<{ itemsJson: string }>(
-    cartItemsQuery(cartId),
+    cartItemsQuery(cartId, around),
   );
 
   useEffect(() => {

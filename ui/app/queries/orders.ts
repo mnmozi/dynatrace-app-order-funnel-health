@@ -2,6 +2,17 @@
 // order.attempt + payment.attempt bizevent fields (joined client-side on
 // order.id). All list queries take a DQL timeframe clause (e.g. `from:now()-1h`).
 
+// A tight absolute window (±minutes) around an event's OWN timestamp, so
+// per-item drill-downs work regardless of "now" (e.g. against stopped/old data).
+// Falls back to now()-3h if the timestamp can't be parsed.
+function windowAround(iso: string, minutes = 20): string {
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return "from:now()-3h";
+  const from = new Date(t - minutes * 60000).toISOString();
+  const to = new Date(t + minutes * 60000).toISOString();
+  return `from:"${from}", to:"${to}"`;
+}
+
 export function ordersQuery(clause: string): string {
   return `fetch logs, ${clause}
 | filter k8s.container.name == "api-gateway" and startsWith(content, "{")
@@ -133,8 +144,8 @@ export function traceSpansQuery(traceId: string, fromIso: string, toIso: string)
 
 // Decline drill-down: the order's gateway lifecycle (by order id), incl. the
 // "Payment processed [declined]" line.
-export function declineOrderLogsQuery(orderId: number): string {
-  return `fetch logs, from:now()-6h
+export function declineOrderLogsQuery(orderId: number, aroundIso: string): string {
+  return `fetch logs, ${windowAround(aroundIso)}
 | filter k8s.container.name == "api-gateway" and startsWith(content, "{") and contains(content, "${orderId}")
 | parse content, "JSON:o"
 | filter toLong(o[paymentOrderId]) == ${orderId}
@@ -145,9 +156,9 @@ export function declineOrderLogsQuery(orderId: number): string {
 }
 
 // 5xx drill-down: the (sparse) gateway log lines for the failed trace.
-export function trace5xxLogsQuery(traceId: string): string {
+export function trace5xxLogsQuery(traceId: string, aroundIso: string): string {
   const safe = traceId.replace(/[^a-f0-9]/gi, "");
-  return `fetch logs, from:now()-6h
+  return `fetch logs, ${windowAround(aroundIso)}
 | filter trace_id == "${safe}" and startsWith(content, "{")
 | parse content, "JSON:o"
 | fieldsAdd msg = o[msg], st = o[status], svc = k8s.container.name
@@ -190,18 +201,18 @@ export function remediationEventsQuery(clause: string): string {
 }
 
 // Cart line items (cart.items_json) for a given cart id — parsed client-side.
-export function cartItemsQuery(cartId: string): string {
+export function cartItemsQuery(cartId: string, aroundIso: string): string {
   const safe = cartId.replace(/[^a-zA-Z0-9_-]/g, "");
-  return `fetch bizevents, from:now()-3h
+  return `fetch bizevents, ${windowAround(aroundIso)}
 | filter event.type == "order.attempt" and \`cart.id\` == "${safe}" and isNotNull(\`cart.items_json\`)
 | fields itemsJson = \`cart.items_json\`
 | limit 1`;
 }
 
 // The structured lifecycle (received → created → paid → completed) for one order.
-export function orderLogsQuery(traceId: string): string {
+export function orderLogsQuery(traceId: string, aroundIso: string): string {
   const safe = traceId.replace(/[^a-f0-9]/gi, "");
-  return `fetch logs, from:now()-3h
+  return `fetch logs, ${windowAround(aroundIso)}
 | filter k8s.container.name == "api-gateway" and trace_id == "${safe}" and startsWith(content, "{")
 | parse content, "JSON:o"
 | fieldsAdd event = o[event], msg = o[msg], status = o[status]
