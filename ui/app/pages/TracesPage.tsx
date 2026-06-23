@@ -71,7 +71,10 @@ const TraceDetail = ({ trace }: { trace: TraceRow }) => {
 
 export const TracesPage = () => {
   const { tf } = useTimeframe();
-  const { records, error, isLoading } = useDqlQuery<RawTraceRow>(traceListQuery(tf.clause));
+  const [ordersOnly, setOrdersOnly] = useState(true);
+  const { records, error, isLoading } = useDqlQuery<RawTraceRow>(
+    traceListQuery(tf.clause, ordersOnly),
+  );
   const [selected, setSelected] = useState<TraceRow | null>(null);
 
   const traces = useMemo<TraceRow[]>(
@@ -93,9 +96,17 @@ export const TracesPage = () => {
       <Heading>Traces</Heading>
       <Paragraph>
         Distributed traces rendered from Grail <code>spans</code> ({tf.label.toLowerCase()}). Click
-        a trace to see its span waterfall. Not yet launched from a specific order — orders and these
-        OTel spans use different trace-id spaces until the demo emits a shared key.
+        a trace to see its span waterfall — or open an order in the Order Inspector and use its
+        “Trace spans” section to jump straight to that order&apos;s trace.
       </Paragraph>
+      <label style={{ color: "#8a96ab", fontSize: 13 }}>
+        <input
+          type="checkbox"
+          checked={ordersOnly}
+          onChange={(e) => setOrdersOnly(e.target.checked)}
+        />{" "}
+        Orders only (POST /api/orders &amp; /payments)
+      </label>
       <QueryState
         isLoading={isLoading}
         error={error}

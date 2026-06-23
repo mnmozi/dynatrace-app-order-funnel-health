@@ -120,10 +120,15 @@ export function investigatedQuery(clause: string): string {
 | limit 2000`;
 }
 
-// Trace list — one row per trace (root spans). Newest first.
-export function traceListQuery(clause: string): string {
+// Trace list — one row per trace (root spans). Newest first. ordersOnly keeps
+// just the order/payment/cart commerce traces (drops health/login/static noise).
+export function traceListQuery(clause: string, ordersOnly: boolean): string {
+  const orderFilter = ordersOnly
+    ? `
+| filter contains(lower(\`span.name\`), "order") or contains(lower(\`span.name\`), "payment") or contains(lower(\`span.name\`), "cart") or contains(lower(\`span.name\`), "checkout")`
+    : "";
   return `fetch spans, ${clause}
-| filter \`request.is_root_span\` == true and isNotNull(\`trace.id\`)
+| filter \`request.is_root_span\` == true and isNotNull(\`trace.id\`)${orderFilter}
 | fieldsAdd durMs = duration / 1000000.0
 | fields start_time, sid = \`span.id\`, traceId = \`trace.id\`, name = \`span.name\`, svc = \`service.name\`, durMs, failed = \`request.is_failed\`
 | sort start_time desc
