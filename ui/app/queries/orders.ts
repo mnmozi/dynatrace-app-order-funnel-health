@@ -109,6 +109,28 @@ export function investigatedQuery(clause: string): string {
 | limit 2000`;
 }
 
+// Trace list — one row per trace (root spans). Newest first.
+export function traceListQuery(clause: string): string {
+  return `fetch spans, ${clause}
+| filter \`request.is_root_span\` == true and isNotNull(\`trace.id\`)
+| fieldsAdd durMs = duration / 1000000.0
+| fields start_time, sid = \`span.id\`, traceId = \`trace.id\`, name = \`span.name\`, svc = \`service.name\`, durMs, failed = \`request.is_failed\`
+| sort start_time desc
+| limit 100`;
+}
+
+// All spans of one trace, in a tight window (wide windows on spans get sampled,
+// so per-trace lookups must bound the time around the trace).
+export function traceSpansQuery(traceId: string, fromIso: string, toIso: string): string {
+  const safe = traceId.replace(/[^a-zA-Z0-9]/g, "");
+  return `fetch spans, from:"${fromIso}", to:"${toIso}"
+| filter \`trace.id\` == "${safe}"
+| fieldsAdd durMs = duration / 1000000.0
+| fields start_time, durMs, name = \`span.name\`, svc = \`service.name\`, kind = \`span.kind\`, parent = \`span.parent_id\`, sid = \`span.id\`, failed = \`request.is_failed\`
+| sort start_time asc
+| limit 300`;
+}
+
 // Decline drill-down: the order's gateway lifecycle (by order id), incl. the
 // "Payment processed [declined]" line.
 export function declineOrderLogsQuery(orderId: number): string {
