@@ -43,7 +43,7 @@ export function paymentBizQuery(clause: string): string {
 | filter event.type == "payment.attempt" and isNotNull(\`payment.order_id_req\`)
 | sort timestamp desc
 | limit 1000
-| fields orderIdReq = \`payment.order_id_req\`, amount = \`payment.amount\`, paymentId = \`payment.id\`, status = \`payment.status\``;
+| fields orderIdReq = \`payment.order_id_req\`, amount = \`payment.amount\`, paymentId = \`payment.id\`, status = \`payment.status\`, bizTrace = trace_id`;
 }
 
 // True-window aggregates (NOT the 200-row table sample): order volume, revenue,
@@ -135,7 +135,7 @@ export function traceListQuery(clause: string): string {
 export function traceSpansQuery(traceId: string, fromIso: string, toIso: string): string {
   const safe = traceId.replace(/[^a-zA-Z0-9]/g, "");
   return `fetch spans, from:"${fromIso}", to:"${toIso}"
-| filter \`trace.id\` == "${safe}"
+| filter toString(\`trace.id\`) == "${safe}"
 | fieldsAdd durMs = duration / 1000000.0
 | fields start_time, durMs, name = \`span.name\`, svc = \`service.name\`, kind = \`span.kind\`, parent = \`span.parent_id\`, sid = \`span.id\`, failed = \`request.is_failed\`
 | sort start_time asc

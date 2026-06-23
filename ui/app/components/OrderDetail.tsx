@@ -7,6 +7,7 @@ import { Heading, Paragraph, Text } from "@dynatrace/strato-components/typograph
 import { useDqlQuery, type QueryCost } from "../hooks/useDqlQuery";
 import { QueryState } from "./QueryState";
 import { CartItems } from "./CartItems";
+import { OrderSpans } from "./OrderSpans";
 import { orderLogsQuery } from "../queries/orders";
 import { markOrderInvestigated } from "../ingest";
 import type { OrderRecord } from "../utils/orders";
@@ -187,6 +188,8 @@ export const OrderDetail = ({
 
         <Heading level={6}>Lifecycle</Heading>
         {lifecycle}
+
+        {order.bizTraceId && <OrderSpans traceId={order.bizTraceId} around={order.start} />}
 
         <Paragraph style={{ color: "#8a96ab", fontSize: 12 }}>
           Query cost: {fmtBytes(cost.scannedBytes + (cartCost?.scannedBytes ?? 0))} ·{" "}

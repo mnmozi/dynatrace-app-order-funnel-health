@@ -34,6 +34,7 @@ export interface OrderRecord {
   cartId: string | null;
   paymentId: number | null;
   paymentAmount: number | null;
+  bizTraceId: string | null; // OneAgent trace id from payment.attempt → links to spans
   // True if the app has written an orderxray.order.investigated event for it.
   investigated: boolean;
 }
@@ -71,6 +72,7 @@ export function parseOrders(rows: RawOrderRow[]): OrderRecord[] {
       cartId: r.cartId ?? null,
       paymentId: null,
       paymentAmount: null,
+      bizTraceId: null,
       investigated: false,
     };
   });
@@ -92,6 +94,7 @@ export interface PaymentRow {
   amount: number | string | null;
   paymentId: number | string | null;
   status: string | null;
+  bizTrace?: string | null;
 }
 
 // Enrich orders with order.attempt fields, joined on order.id. NOTE: the OneAgent
@@ -133,6 +136,7 @@ export function mergePayments(orders: OrderRecord[], payments: PaymentRow[]): Or
       paymentAmount: toNum(p.amount) ?? o.paymentAmount,
       total: o.total ?? toNum(p.amount),
       payment: p.status ?? o.payment,
+      bizTraceId: (p.bizTrace ? String(p.bizTrace) : null) ?? o.bizTraceId,
     };
   });
 }
