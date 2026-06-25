@@ -253,6 +253,19 @@ export function orderActivityQuery(orderId: number | null, refId: string | null)
 | limit 50`;
 }
 
+// Reconstruct one order's gateway record by id (for the Marked-page detail
+// buttons). Wide-ish window because a mark can be made well after the order.
+// Returns its real timestamp + cartId so the items lookup can window tightly.
+export function orderByIdQuery(orderId: number): string {
+  return `fetch logs, from:now()-7d
+| filter k8s.container.name == "api-gateway" and startsWith(content, "{") and contains(content, "${orderId}")
+| parse content, "JSON:o"
+| fieldsAdd oid = toLong(o[paymentOrderId])
+| filter oid == ${orderId}
+| summarize start = min(timestamp), status = max(toLong(o[status])), payment = max(o[paymentStatus]), itemCount = max(toLong(o[itemCount])), cartId = max(o[cartId]), durationMs = max(toLong(o[duration_ms])), user = max(o[user_id]), by:{ oid }
+| limit 1`;
+}
+
 // Root-cause reasons mined from ERROR logs across the app services.
 export function errorReasonsQuery(clause: string): string {
   return `fetch logs, ${clause}

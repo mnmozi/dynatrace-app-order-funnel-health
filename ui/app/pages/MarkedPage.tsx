@@ -3,8 +3,9 @@ import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph, Text } from "@dynatrace/strato-components/typography";
 import { DataTable } from "@dynatrace/strato-components-preview/tables";
 import { QueryState } from "../components/QueryState";
+import { CartItems } from "../components/CartItems";
 import { useDqlQuery } from "../hooks/useDqlQuery";
-import { annotationsQuery, orderActivityQuery } from "../queries/orders";
+import { annotationsQuery, orderActivityQuery, orderByIdQuery } from "../queries/orders";
 
 interface AnnotationRow {
   timestamp: string;
@@ -25,6 +26,20 @@ interface ActivityRow {
   outcome: string | null;
   value: number | string | null;
 }
+
+interface OrderByIdRow {
+  oid: number | string;
+  start: string;
+  status: number | string | null;
+  payment: string | null;
+  itemCount: number | string | null;
+  cartId: string | null;
+  durationMs: number | string | null;
+  user: string | null;
+}
+
+const linkBtn =
+  "cursor-pointer rounded-md border border-[#3a4254] bg-[#1a2233] px-2.5 py-1.5 text-[#9bb4ff]";
 
 const fmtTime = (iso: string): string =>
   iso.length >= 19 ? `${iso.slice(0, 10)} ${iso.slice(11, 19)}` : iso;
@@ -55,9 +70,70 @@ const Row = ({ label, children }: { label: string; children: React.ReactNode }) 
   </Flex>
 );
 
-// Detail panel: the full annotation timeline for the clicked order/ref.
+// Reveals the order's gateway record (details) and/or its cart line items, both
+// looked up by order id and windowed around the order's OWN timestamp.
+const OrderById = ({
+  orderId,
+  showDetails,
+  showItems,
+}: {
+  orderId: number;
+  showDetails: boolean;
+  showItems: boolean;
+}) => {
+  const { records, error, isLoading } = useDqlQuery<OrderByIdRow>(orderByIdQuery(orderId));
+  const o = records[0];
+  return (
+    <QueryState
+      isLoading={isLoading}
+      error={error}
+      records={records}
+      emptyMessage="No order record found (looked back 7 days)."
+    >
+      {o && (
+        <Flex flexDirection="column" gap={8}>
+          {showDetails && (
+            <Flex flexDirection="column" gap={4}>
+              <Row label="Status">
+                <Text>
+                  {o.status ?? "—"} · {o.payment ?? "—"}
+                </Text>
+              </Row>
+              <Row label="Items">
+                <Text>{o.itemCount ?? "—"}</Text>
+              </Row>
+              {o.durationMs !== null && o.durationMs !== undefined && (
+                <Row label="Duration">
+                  <Text>{o.durationMs} ms</Text>
+                </Row>
+              )}
+              {o.user && (
+                <Row label="Customer">
+                  <Text>{o.user}</Text>
+                </Row>
+              )}
+              <Row label="Order time">
+                <Text>{fmtTime(String(o.start))}</Text>
+              </Row>
+            </Flex>
+          )}
+          {showItems &&
+            (o.cartId ? (
+              <CartItems cartId={String(o.cartId)} around={String(o.start)} />
+            ) : (
+              <Paragraph style={{ color: "#8a96ab" }}>No cart for this order.</Paragraph>
+            ))}
+        </Flex>
+      )}
+    </QueryState>
+  );
+};
+
+// Detail panel: per-order activity timeline + reveal buttons for order data / items.
 const MarkedDetail = ({ row }: { row: AnnotationRow }) => {
   const oid = orderIdOf(row);
+  const [showDetails, setShowDetails] = useState(false);
+  const [showItems, setShowItems] = useState(false);
   const { records, error, isLoading, cost } = useDqlQuery<ActivityRow>(
     orderActivityQuery(oid, row.refId),
   );
@@ -81,6 +157,24 @@ const MarkedDetail = ({ row }: { row: AnnotationRow }) => {
           </Row>
         </Flex>
 
+        {oid !== null ? (
+          <Flex flexDirection="row" gap={8}>
+            <button type="button" className={linkBtn} onClick={() => setShowDetails((v) => !v)}>
+              {showDetails ? "Hide details" : "Order details"}
+            </button>
+            <button type="button" className={linkBtn} onClick={() => setShowItems((v) => !v)}>
+              {showItems ? "Hide items" : "Items"}
+            </button>
+          </Flex>
+        ) : (
+          <Paragraph style={{ color: "#8a96ab", fontSize: 12 }}>
+            Order details/items are only available for order-id marks (not trace refs).
+          </Paragraph>
+        )}
+        {oid !== null && (showDetails || showItems) && (
+          <OrderById orderId={oid} showDetails={showDetails} showItems={showItems} />
+        )}
+
         <Heading level={6}>Activity timeline</Heading>
         <QueryState
           isLoading={isLoading}
@@ -96,9 +190,7 @@ const MarkedDetail = ({ row }: { row: AnnotationRow }) => {
                   {r.owner ? ` · ${r.owner}` : ""}
                 </Paragraph>
                 {r.note && (
-                  <Paragraph style={{ color: "#cdd7ea", fontStyle: "italic" }}>
-                    “{r.note}”
-                  </Paragraph>
+                  <Paragraph style={{ color: "#cdd7ea", fontStyle: "italic" }}>“{r.note}”</Paragraph>
                 )}
               </div>
             ))}
@@ -115,7 +207,7 @@ const MarkedDetail = ({ row }: { row: AnnotationRow }) => {
 };
 
 // Audit of all orders the team marked investigated or commented on (remediation).
-// Click a row to see that order's full activity timeline.
+// Click a row to see that order's activity, and buttons to reveal its data + items.
 export const MarkedPage = () => {
   const { records, error, isLoading } = useDqlQuery<AnnotationRow>(annotationsQuery());
   const [selected, setSelected] = useState<AnnotationRow | null>(null);
@@ -128,7 +220,7 @@ export const MarkedPage = () => {
         Every order the team marked investigated or wrote a remediation comment on (last 30 days,
         independent of the timeframe picker). {records.length} action
         {records.length === 1 ? "" : "s"} · {withComments} with a comment. Click a row for the
-        order&apos;s full activity timeline.
+        order&apos;s activity, details, and items.
       </Paragraph>
       <QueryState
         isLoading={isLoading}
