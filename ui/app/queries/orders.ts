@@ -226,6 +226,18 @@ export function orderLogsQuery(traceId: string, aroundIso: string): string {
 | limit 50`;
 }
 
+// Audit feed of every order the team marked investigated or wrote a remediation
+// comment on. Fixed 30-day window (independent of the timeframe picker) so all
+// annotations always show, regardless of how stale the order data is.
+export function annotationsQuery(): string {
+  return `fetch bizevents, from:now()-30d
+| filter event.type == "orderxray.order.investigated" or event.type == "orderxray.order.remediation"
+| fieldsAdd kind = if(event.type == "orderxray.order.investigated", "investigated", else: \`remediation.status\`)
+| fields timestamp, eid = event.id, kind, orderId = \`order.id\`, refId = \`ref.id\`, owner = \`remediation.owner\`, note = \`remediation.note\`, outcome = \`remediation.outcome\`
+| sort timestamp desc
+| limit 200`;
+}
+
 // Root-cause reasons mined from ERROR logs across the app services.
 export function errorReasonsQuery(clause: string): string {
   return `fetch logs, ${clause}
