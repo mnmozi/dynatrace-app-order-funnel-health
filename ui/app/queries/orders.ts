@@ -238,6 +238,21 @@ export function annotationsQuery(): string {
 | limit 200`;
 }
 
+// The full annotation timeline for one order (or trace ref) — every investigate
+// + remediation action on it, oldest first. Powers the Marked-page detail panel.
+export function orderActivityQuery(orderId: number | null, refId: string | null): string {
+  const key =
+    orderId !== null
+      ? `\`order.id\` == ${orderId}`
+      : `\`ref.id\` == "${(refId ?? "").replace(/[^a-zA-Z0-9:_-]/g, "")}"`;
+  return `fetch bizevents, from:now()-30d
+| filter (event.type == "orderxray.order.investigated" or event.type == "orderxray.order.remediation") and ${key}
+| fieldsAdd kind = if(event.type == "orderxray.order.investigated", "investigated", else: \`remediation.status\`)
+| fields timestamp, kind, owner = \`remediation.owner\`, note = \`remediation.note\`, outcome = \`remediation.outcome\`, value = \`order.value\`
+| sort timestamp asc
+| limit 50`;
+}
+
 // Root-cause reasons mined from ERROR logs across the app services.
 export function errorReasonsQuery(clause: string): string {
   return `fetch logs, ${clause}
