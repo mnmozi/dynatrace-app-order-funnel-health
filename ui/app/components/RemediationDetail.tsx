@@ -3,6 +3,7 @@ import { showToast } from "@dynatrace/strato-components-preview/notifications";
 import { Flex } from "@dynatrace/strato-components/layouts";
 import { Heading, Paragraph, Text } from "@dynatrace/strato-components/typography";
 import { markRemediation } from "../remediation";
+import { writeActionSignals, escalateToDavis } from "../signals";
 import { RemediationLogs } from "./RemediationLogs";
 import type { QueueItem, RemediationOutcome } from "../utils/remediation";
 
@@ -56,6 +57,15 @@ export const RemediationDetail = ({
         message: `${item.refId} written to Grail`,
         type: "success",
       });
+      // Companion signals: an audit LOG line + KPI METRICS for the same action.
+      // Best-effort — surface failures so missing write scopes are visible.
+      void writeActionSignals(item, status, out, operator, note.trim() || null).catch((e) =>
+        showToast({
+          title: "Log/metric signal failed",
+          message: e instanceof Error ? e.message : String(e),
+          type: "critical",
+        }),
+      );
     } catch (e) {
       showToast({
         title: "Write failed",
@@ -154,6 +164,32 @@ export const RemediationDetail = ({
             onClick={() => write("resolved", outcome)}
           >
             Resolve
+          </button>
+          <button
+            type="button"
+            className={linkBtn}
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await escalateToDavis(item, operator, note.trim() || null);
+                showToast({
+                  title: "Escalated to Davis",
+                  message: "CUSTOM_ALERT raised — check the Problems app",
+                  type: "success",
+                });
+              } catch (e) {
+                showToast({
+                  title: "Escalation failed",
+                  message: e instanceof Error ? e.message : String(e),
+                  type: "critical",
+                });
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Escalate 🚨
           </button>
         </Flex>
         {busy && <Paragraph style={{ color: "#8a96ab", fontSize: 12 }}>Writing…</Paragraph>}

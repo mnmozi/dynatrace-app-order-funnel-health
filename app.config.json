@@ -3,14 +3,16 @@
   "environmentUrl": "https://asn8731h.sprint.apps.dynatracelabs.com",
   "app": {
     "name": "Order X-Ray",
-    "version": "0.34.0",
+    "version": "0.35.0",
     "description": "Per-order inspection mined from api-gateway logs for saas-demo-eks.",
     "id": "my.order.funnel.health",
     "scopes": [
       { "name": "storage:logs:read", "comment": "all four tabs mine api-gateway / service logs" },
       { "name": "storage:bizevents:read", "comment": "order.attempt business fields (item/total/payment)" },
       { "name": "storage:spans:read", "comment": "Traces tab — distributed-trace span waterfalls" },
-      { "name": "storage:events:write", "comment": "write-back: app function ingests orderxray.order.investigated bizevent" },
+      { "name": "storage:events:write", "comment": "write-back: bizevents + Davis events (investigate, remediation, escalate)" },
+      { "name": "storage:logs:write", "comment": "write-back: audit log line per remediation action (signal function)" },
+      { "name": "storage:metrics:write", "comment": "write-back: remediation KPI metrics (actions, recovered revenue)" },
       { "name": "storage:buckets:read", "comment": "grail bucket access" },
       { "name": "state:user-app-states:read", "comment": "per-user preferences / onboarding" },
       { "name": "state:user-app-states:write", "comment": "per-user preferences / onboarding" }
