@@ -156,7 +156,6 @@ export const TimeframeSelect = () => {
           <input
             type="date"
             value={fromDate}
-            max={toDate || undefined}
             onChange={(e) => {
               setFromDate(e.target.value);
               applyCustom(e.target.value, fromTime, toDate, toTime);
@@ -177,7 +176,6 @@ export const TimeframeSelect = () => {
           <input
             type="date"
             value={toDate}
-            min={fromDate || undefined}
             onChange={(e) => {
               setToDate(e.target.value);
               applyCustom(fromDate, fromTime, e.target.value, toTime);
