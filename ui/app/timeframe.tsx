@@ -61,15 +61,34 @@ const customBtnStyle = (active: boolean): React.CSSProperties => ({
   color: active ? "#cdd9ff" : "#9bb4ff",
 });
 
+// One-click fill for the demo tenant's known data window.
+const DEMO_FROM = "2026-06-21";
+const DEMO_TO = "2026-06-27";
+
 export const TimeframeSelect = () => {
   const { setTf } = useTimeframe();
   const [mode, setMode] = useState<"preset" | "custom">("preset");
   const [presetLabel, setPresetLabel] = useState(DEFAULT_TIMEFRAME.label);
+  // Date is required; time is optional — an empty time means start of day for
+  // "from" and end of day for "to", so picking just two days works out of the box.
   const [fromDate, setFromDate] = useState("");
+  const [fromTime, setFromTime] = useState("");
   const [toDate, setToDate] = useState("");
+  const [toTime, setToTime] = useState("");
 
-  const applyCustom = (f: string, t: string) => {
-    if (f && t && f <= t) setTf(customTimeframe(f, t));
+  const isoOf = (d: string, t: string, end: boolean): string =>
+    t ? `${d}T${t}:00Z` : `${d}T${end ? "23:59:59" : "00:00:00"}Z`;
+
+  const applyCustom = (fd: string, ft: string, td: string, tt: string) => {
+    if (!fd || !td) return;
+    const f = isoOf(fd, ft, false);
+    const t = isoOf(td, tt, true);
+    if (f <= t) {
+      setTf({
+        label: `${fd}${ft ? ` ${ft}` : ""} → ${td}${tt ? ` ${tt}` : ""}`,
+        clause: `from:"${f}", to:"${t}"`,
+      });
+    }
   };
 
   const selectPreset = (label: string) => {
@@ -84,11 +103,30 @@ export const TimeframeSelect = () => {
       selectPreset(presetLabel); // back to the chosen preset
     } else {
       setMode("custom");
-      applyCustom(fromDate, toDate);
+      applyCustom(fromDate, fromTime, toDate, toTime);
     }
   };
 
-  const invalid = mode === "custom" && fromDate && toDate && fromDate > toDate;
+  const clearCustom = () => {
+    setFromDate("");
+    setFromTime("");
+    setToDate("");
+    setToTime("");
+  };
+
+  const fillDemo = () => {
+    setFromDate(DEMO_FROM);
+    setFromTime("");
+    setToDate(DEMO_TO);
+    setToTime("");
+    applyCustom(DEMO_FROM, "", DEMO_TO, "");
+  };
+
+  const invalid =
+    mode === "custom" &&
+    fromDate &&
+    toDate &&
+    isoOf(fromDate, fromTime, false) > isoOf(toDate, toTime, true);
 
   return (
     <div
@@ -116,26 +154,52 @@ export const TimeframeSelect = () => {
       {mode === "custom" && (
         <>
           <input
-            type="datetime-local"
+            type="date"
             value={fromDate}
             max={toDate || undefined}
             onChange={(e) => {
               setFromDate(e.target.value);
-              applyCustom(e.target.value, toDate);
+              applyCustom(e.target.value, fromTime, toDate, toTime);
+            }}
+            style={dateStyle}
+          />
+          <input
+            type="time"
+            value={fromTime}
+            title="Optional — empty means start of day (00:00)"
+            onChange={(e) => {
+              setFromTime(e.target.value);
+              applyCustom(fromDate, e.target.value, toDate, toTime);
             }}
             style={dateStyle}
           />
           <span style={{ color: "#8a96ab" }}>→</span>
           <input
-            type="datetime-local"
+            type="date"
             value={toDate}
             min={fromDate || undefined}
             onChange={(e) => {
               setToDate(e.target.value);
-              applyCustom(fromDate, e.target.value);
+              applyCustom(fromDate, fromTime, e.target.value, toTime);
             }}
             style={dateStyle}
           />
+          <input
+            type="time"
+            value={toTime}
+            title="Optional — empty means end of day (23:59)"
+            onChange={(e) => {
+              setToTime(e.target.value);
+              applyCustom(fromDate, fromTime, toDate, e.target.value);
+            }}
+            style={dateStyle}
+          />
+          <button type="button" onClick={fillDemo} style={customBtnStyle(false)}>
+            Demo window
+          </button>
+          <button type="button" onClick={clearCustom} style={customBtnStyle(false)}>
+            ✕ Clear
+          </button>
           <span style={{ color: "#8a96ab", fontSize: 11 }}>UTC</span>
           {invalid && <span style={{ color: "#c4314b" }}>from must be ≤ to</span>}
         </>
